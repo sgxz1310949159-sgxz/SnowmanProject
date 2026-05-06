@@ -1,0 +1,12 @@
+# Cocos Creator 3.x 核心忽略文件
+library/
+temp/
+local/
+build/
+profiles/local/
+*.log
+.cocos-project.json
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
