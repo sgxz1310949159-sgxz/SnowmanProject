@@ -38,10 +38,10 @@
 
 ## 📁 目录结构说明
 ```text
-├── assets/             # 游戏核心资源和脚本
-│   ├── scenes/        # 游戏场景
-│   ├── scripts/       # TypeScript 源代码
-│   ├── textures/      # 美术图片素材
-│   └── audio/         # 游戏音效与音乐
+├── assets/            # 游戏核心资源和脚本
+│   ├── Scene/         # 游戏场景
+│   ├── TypeScript/    # TypeScript 源代码
+│   ├── Art/           # 美术图片素材
+│   └── Prefab/        # 预制体
 ├── package.json       # 项目配置文件
 └── README.md          # 项目说明文档
