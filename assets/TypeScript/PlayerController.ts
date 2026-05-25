@@ -1,11 +1,13 @@
-import { _decorator, Component, Node, input, Input, EventKeyboard, KeyCode, RigidBody2D, Vec2, BoxCollider2D, Collider2D, Contact2DType, IPhysics2DContact, Prefab, instantiate, Size, Vec3, director, find, SpriteFrame, Sprite, UITransform } from 'cc';
+import { _decorator, Component, Node, input, Input, EventKeyboard, KeyCode, RigidBody2D, Vec2, BoxCollider2D, CircleCollider2D, Collider2D, Contact2DType, IPhysics2DContact, Prefab, instantiate, Size, Vec3, director, find, SpriteFrame, Sprite, UITransform } from 'cc';
 const { ccclass, property } = _decorator;
 
 @ccclass('PlayerController')
 export class PlayerController extends Component {
 
     private rb: RigidBody2D | null = null;
-    private collider: BoxCollider2D | null = null; 
+    private boxCollider: BoxCollider2D | null = null; 
+    private circleCollider: CircleCollider2D | null = null; 
+
     private moveDir: number = 0; 
     private lastFacingDir: number = 1; 
 
@@ -29,10 +31,10 @@ export class PlayerController extends Component {
     @property(Node) public fakeBodyNode: Node | null = null;
     @property(Node) public fakeBaseNode: Node | null = null;
 
-    // ======== 美术蒙皮 (替换掉原来的 fakeBodyNode 和 fakeBaseNode) ========
-    @property(SpriteFrame) public skinHead: SpriteFrame | null = null;       // 仅头的图片
-    @property(SpriteFrame) public skinTwo: SpriteFrame | null = null;        // 头+身体的图片
-    @property(SpriteFrame) public skinThree: SpriteFrame | null = null;      // 完整雪人的图片
+    // ======== 美术蒙皮 ========
+    @property(SpriteFrame) public skinHead: SpriteFrame | null = null;       
+    @property(SpriteFrame) public skinTwo: SpriteFrame | null = null;        
+    @property(SpriteFrame) public skinThree: SpriteFrame | null = null;      
 
     // ======== 数值设定 ========
     @property public moveSpeed: number = 5;
@@ -40,10 +42,17 @@ export class PlayerController extends Component {
     @property public jumpForceTwo: number = 35;      
     @property public jumpForceThree: number = 60; 
     @property public throwForceX: number = 25; 
-    // 💡 新增：拆卸时的向上反冲力（二段跳力度）
     @property public detachUpForce: number = 15;
 
-    // ======== 自动寻路的节点引用 ========
+    // ======== 💡 手感优化数值设定 ========
+    @property public coyoteDuration: number = 0.15;      
+    @property public jumpBufferDuration: number = 0.2;  
+    private coyoteTimer: number = 0;
+    private jumpBufferTimer: number = 0;
+    
+    // 💡 真实物理触地计数器，彻底解决连跳 Bug
+    private groundContacts: number = 0;
+
     public loseUI: Node | null = null;  
     public pauseUI: Node | null = null; 
     public btnLeft: Node | null = null;
@@ -53,7 +62,6 @@ export class PlayerController extends Component {
     public btnAssemble: Node | null = null; 
 
     start() {
-        // ======== 💡 终极解放：全图雷达自动绑定系统 (统一寻找 GameUI) ========
         this.loseUI = find("GameUI/LosePanel");
         this.pauseUI = find("GameUI/PausePanel");
         this.btnLeft = find("GameUI/BtnLeft");
@@ -62,25 +70,34 @@ export class PlayerController extends Component {
         this.btnDetach = find("GameUI/BtnDetach");
         this.btnAssemble = find("GameUI/BtnAssemble");
 
-        // 为按钮自动挂载事件 (注意最后面的 this 代表作用域)
         let btnPause = find("GameUI/BtnPause");
         if (btnPause) btnPause.on(Node.EventType.TOUCH_END, this.onBtnPauseClick, this);
-
         let btnResume = find("GameUI/PausePanel/BtnResume");
         if (btnResume) btnResume.on(Node.EventType.TOUCH_END, this.onBtnResumeClick, this);
-
         let btnRestartPause = find("GameUI/PausePanel/BtnRestart_Pause");
         if (btnRestartPause) btnRestartPause.on(Node.EventType.TOUCH_END, this.onBtnRestartClick, this);
-
         let btnRestartLose = find("GameUI/LosePanel/BtnRestart");
         if (btnRestartLose) btnRestartLose.on(Node.EventType.TOUCH_END, this.onBtnRestartClick, this);
-        // ===================================================================
 
         this.rb = this.getComponent(RigidBody2D);
-        this.collider = this.getComponent(BoxCollider2D); 
+        this.boxCollider = this.getComponent(BoxCollider2D); 
+        this.circleCollider = this.getComponent(CircleCollider2D); 
         
         if (this.rb) this.rb.enabledContactListener = true; 
-        if (this.collider) this.collider.friction = 0.0;
+
+        // 零摩擦设置
+        if (this.boxCollider) this.boxCollider.friction = 0.0;
+        if (this.circleCollider) this.circleCollider.friction = 0.0;
+
+        // 💡 开启物理碰撞监听，用于判断是否真的落地
+        if (this.boxCollider) {
+            this.boxCollider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
+            this.boxCollider.on(Contact2DType.END_CONTACT, this.onEndContact, this);
+        }
+        if (this.circleCollider) {
+            this.circleCollider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
+            this.circleCollider.on(Contact2DType.END_CONTACT, this.onEndContact, this);
+        }
 
         this.updateColliderSize();
 
@@ -94,18 +111,36 @@ export class PlayerController extends Component {
         input.off(Input.EventType.KEY_UP, this.onKeyUp, this);
     }
 
+    // 💡 物理回调函数
+    onBeginContact(selfCollider: Collider2D, otherCollider: Collider2D, contact: IPhysics2DContact | null) {
+        // 💡 防骗补丁：如果碰到的东西是个传感器（比如压板、终点胡萝卜），直接忽略，不要算作踩在地上！
+        if (otherCollider.sensor) return;
+        
+        // 当碰到其他具有物理特性的实体时，计数器+1
+        this.groundContacts++;
+    }
+
+    onEndContact(selfCollider: Collider2D, otherCollider: Collider2D, contact: IPhysics2DContact | null) {
+        if (otherCollider.sensor) return;
+
+        // 当离开实体表面时，计数器-1
+        this.groundContacts--;
+        if(this.groundContacts < 0) this.groundContacts = 0; // 保底防止负数
+    }
+
     bindUIEvents() {
+        // 在 bindUIEvents 中，把 btnLeft 和 btnRight 替换为以下代码：
         if (this.btnLeft) {
-            this.btnLeft.on(Node.EventType.TOUCH_START, () => { if(this.isGameActive && !this.isPaused) this.moveDir = -1; }, this);
+            // 去掉了 if(this.isGameActive) 的限制，随时记录意图
+            this.btnLeft.on(Node.EventType.TOUCH_START, () => { if(!this.isPaused) this.moveDir = -1; }, this);
             this.btnLeft.on(Node.EventType.TOUCH_END, () => { if(this.moveDir === -1) this.moveDir = 0; }, this);
             this.btnLeft.on(Node.EventType.TOUCH_CANCEL, () => { if(this.moveDir === -1) this.moveDir = 0; }, this); 
         }
         if (this.btnRight) {
-            this.btnRight.on(Node.EventType.TOUCH_START, () => { if(this.isGameActive && !this.isPaused) this.moveDir = 1; }, this);
+            this.btnRight.on(Node.EventType.TOUCH_START, () => { if(!this.isPaused) this.moveDir = 1; }, this);
             this.btnRight.on(Node.EventType.TOUCH_END, () => { if(this.moveDir === 1) this.moveDir = 0; }, this);
             this.btnRight.on(Node.EventType.TOUCH_CANCEL, () => { if(this.moveDir === 1) this.moveDir = 0; }, this);
         }
-        // 💡 以下为补充的判定：确保在冻结状态下，所有 UI 动作按钮都失效
         if (this.btnJump) {
             this.btnJump.on(Node.EventType.TOUCH_START, () => { if(this.isGameActive && !this.isPaused) this.jump(); }, this);
         }
@@ -118,7 +153,7 @@ export class PlayerController extends Component {
     }
 
     onKeyDown(event: EventKeyboard) {
-        if (!this.isGameActive || this.isPaused) return; 
+        // ❌ 删除这行：if (!this.isGameActive || this.isPaused) return; 
         switch(event.keyCode) {
             case KeyCode.KEY_A: this.moveDir = -1; break;
             case KeyCode.KEY_D: this.moveDir = 1; break;
@@ -131,27 +166,25 @@ export class PlayerController extends Component {
     }
 
     onKeyUp(event: EventKeyboard) {
-        if (!this.isGameActive || this.isPaused) return;
+        // ❌ 删除这行：if (!this.isGameActive || this.isPaused) return;
         switch(event.keyCode) {
             case KeyCode.KEY_A: if (this.moveDir === -1) this.moveDir = 0; break;
             case KeyCode.KEY_D: if (this.moveDir === 1) this.moveDir = 0; break;
         }
     }
 
-    // ======== 系统级操作方法 ========
-    
     public setControlEnable(enable: boolean) {
         this.isGameActive = enable;
         if (!enable) {
-            this.moveDir = 0;
-            // 刹车保留 Y 轴速度（允许自然掉落），清空 X 轴速度
+            // ❌ 删除这行：this.moveDir = 0; （保留玩家长按的意图）
+            
+            // 仅在此时清除一次 X 轴物理速度，确保不会带着旧速度飞进大炮
             if (this.rb) this.rb.linearVelocity = new Vec2(0, this.rb.linearVelocity.y);
         }
     }
 
     public triggerLose() {
         if (!this.isGameActive) return;
-        console.log("❌ 掉出边界，游戏失败！");
         this.setControlEnable(false);
         if (this.loseUI) this.loseUI.active = true;
     }
@@ -175,66 +208,74 @@ export class PlayerController extends Component {
         director.loadScene(currentSceneName); 
     }
 
-    // ======== 核心物理与组装逻辑 ========
+    private performJump() {
+        if (!this.rb) return;
+        let currentVelocity = this.rb.linearVelocity;
+        this.rb.linearVelocity = new Vec2(currentVelocity.x, 0); 
+        
+        let appliedForce = this.jumpForceHead;
+        if (this.hasBody && this.hasBase) appliedForce = this.jumpForceThree; 
+        else if (this.hasBody && !this.hasBase) appliedForce = this.jumpForceTwo;   
+
+        this.rb.applyLinearImpulseToCenter(new Vec2(0, appliedForce), true);
+        
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
+    }
 
     jump() {
-        if (!this.isGameActive || this.isPaused) return;
-        if (this.rb && Math.abs(this.rb.linearVelocity.y) < 0.05) {
-            let currentVelocity = this.rb.linearVelocity;
-            this.rb.linearVelocity = new Vec2(currentVelocity.x, 0); 
-            
-            let appliedForce = this.jumpForceHead;
-            if (this.hasBody && this.hasBase) appliedForce = this.jumpForceThree; 
-            else if (this.hasBody && !this.hasBase) appliedForce = this.jumpForceTwo;   
+        if (this.isPaused) return; // 只有暂停时才完全屏蔽
+        
+        // 💡 核心：永远记录玩家想跳跃的意图（预输入缓冲）
+        this.jumpBufferTimer = this.jumpBufferDuration;
 
-            this.rb.applyLinearImpulseToCenter(new Vec2(0, appliedForce), true);
+        // 只有当前控制权在手，且处于土狼时间内，才立刻执行物理跳跃
+        if (this.isGameActive && this.coyoteTimer > 0) {
+            this.performJump();
         }
     }
 
     updateColliderSize() {
-        if (!this.collider) return;
+        if (!this.boxCollider || !this.circleCollider) return;
 
         let sprite = this.getComponent(Sprite);
         let uiTrans = this.getComponent(UITransform);
 
+        this.boxCollider.friction = 0.0;
+        this.circleCollider.friction = 0.0;
+
+        // 💡 结合锚点偏移（-41, -16）修正后的最终完美物理数值
         if (this.hasBody && this.hasBase) {
-            // ================= 三段完全体 =================
-            // 物理：总高 117，偏移量 = -(117-35)/2 = -41
-            this.collider.size = new Size(64, 117); 
-            this.collider.offset = new Vec2(0, -41);
+            // 三段体：减去 41 的偏移纠正
+            this.boxCollider.size = new Size(48, 67); this.boxCollider.offset = new Vec2(0, -16);
+            this.circleCollider.radius = 32; this.circleCollider.offset = new Vec2(0, -67); 
             if (sprite && this.skinThree) sprite.spriteFrame = this.skinThree;
-            
-            // 视觉：高 117，锚点 Y = 1 - (17.5/117) = 0.8504
             if (uiTrans) {
                 uiTrans.setContentSize(new Size(94, 117));
                 uiTrans.setAnchorPoint(new Vec2(0.5, 0.85)); 
             }
         } else if (this.hasBody && !this.hasBase) {
-            // ================= 两段体 =================
-            // 物理：总高 67，偏移量 = -(67-35)/2 = -16
-            this.collider.size = new Size(48, 67); 
-            this.collider.offset = new Vec2(0, -16);
+            // 两段体
+            this.boxCollider.size = new Size(48, 60); this.boxCollider.offset = new Vec2(0, -13);
+            this.circleCollider.radius = 27; this.circleCollider.offset = new Vec2(0, -22); 
             if (sprite && this.skinTwo) sprite.spriteFrame = this.skinTwo;
-            
-            // 视觉：高 67，锚点 Y = 1 - (17.5/67) = 0.7388
             if (uiTrans) {
                 uiTrans.setContentSize(new Size(94, 67));
                 uiTrans.setAnchorPoint(new Vec2(0.5, 0.739)); 
             }
         } else {
-            // ================= 仅头部 =================
-            // 物理与视觉完全重合：高 35，锚点居中 0.5
-            this.collider.size = new Size(39, 35); 
-            this.collider.offset = new Vec2(0, 0);
+            // 仅头部（锚点在中间，无需额外偏移修正）
+            this.boxCollider.size = new Size(30, 30); this.boxCollider.offset = new Vec2(0, 0);
+            this.circleCollider.radius = 17.5; this.circleCollider.offset = new Vec2(0, 0); 
             if (sprite && this.skinHead) sprite.spriteFrame = this.skinHead;
-            
             if (uiTrans) {
                 uiTrans.setContentSize(new Size(39, 35));
                 uiTrans.setAnchorPoint(new Vec2(0.5, 0.5));
             }
         }
 
-        this.collider.apply(); 
+        this.boxCollider.apply(); 
+        this.circleCollider.apply();
         if (this.rb) this.rb.wakeUp();
     }
 
@@ -257,12 +298,10 @@ export class PlayerController extends Component {
                 let baseRb = this.detachedBaseNode.getComponent(RigidBody2D);
                 if (baseRb) baseRb.applyLinearImpulseToCenter(new Vec2(this.lastFacingDir * this.throwForceX, 0), true);
 
-                // 💡 新增：给主角（头）自身一个向上的反冲力，实现二段跳！
-                   if (this.rb) {
-                       // 先把 Y 轴速度清零，保证每次拆卸跳跃的高度一致
-                       this.rb.linearVelocity = new Vec2(this.rb.linearVelocity.x, 0);
-                       this.rb.applyLinearImpulseToCenter(new Vec2(0, this.detachUpForce), true);
-                   }
+                if (this.rb) {
+                    this.rb.linearVelocity = new Vec2(this.rb.linearVelocity.x, 0);
+                    this.rb.applyLinearImpulseToCenter(new Vec2(0, this.detachUpForce), true);
+                }
             }
         } else if (this.hasBody) {
             this.hasBody = false;
@@ -281,12 +320,10 @@ export class PlayerController extends Component {
                 let bodyRb = this.detachedBodyNode.getComponent(RigidBody2D);
                 if (bodyRb) bodyRb.applyLinearImpulseToCenter(new Vec2(this.lastFacingDir * this.throwForceX, 0), true);
 
-                // 💡 新增：给主角（头）自身一个向上的反冲力，实现二段跳！
-                   if (this.rb) {
-                       // 先把 Y 轴速度清零，保证每次拆卸跳跃的高度一致
-                       this.rb.linearVelocity = new Vec2(this.rb.linearVelocity.x, 0);
-                       this.rb.applyLinearImpulseToCenter(new Vec2(0, this.detachUpForce), true);
-                   }
+                if (this.rb) {
+                    this.rb.linearVelocity = new Vec2(this.rb.linearVelocity.x, 0);
+                    this.rb.applyLinearImpulseToCenter(new Vec2(0, this.detachUpForce), true);
+                }
             }
         }
     }
@@ -344,6 +381,21 @@ export class PlayerController extends Component {
         if (this.rb && this.isGameActive && !this.isPaused) {
             let velocity = this.rb.linearVelocity;
             this.rb.linearVelocity = new Vec2(this.moveDir * this.moveSpeed, velocity.y);
+
+            // 💡 混合检测：必须物理上接触到了东西，且没有极其剧烈的上下运动，才算在平地上
+            let isGrounded = (this.groundContacts > 0) && (Math.abs(velocity.y) < 1.5); 
+
+            if (isGrounded) {
+                this.coyoteTimer = this.coyoteDuration;
+            } else {
+                this.coyoteTimer -= deltaTime;
+            }
+
+            this.jumpBufferTimer -= deltaTime;
+
+            if (this.jumpBufferTimer > 0 && isGrounded) {
+                this.performJump();
+            }
         }
 
         if (this.detachedBodyNode && this.detachedBodyNode.isValid && this.bodyFlyCooldownOver && this.bodyLockX !== null) {
