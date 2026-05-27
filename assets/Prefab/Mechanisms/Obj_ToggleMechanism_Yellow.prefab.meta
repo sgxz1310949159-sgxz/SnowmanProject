@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "efe6d151-74bf-4dda-a0d9-4214b19cbada",
+  "uuid": "c2bfa556-59c7-4b73-b8e2-fb3c471f5362",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "PressurePlate"
+    "syncNodeName": "Obj_ToggleMechanism_Yellow"
   }
 }

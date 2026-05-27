@@ -3,7 +3,7 @@ library/
 temp/
 local/
 build/
-profiles/local/
+profiles/
 *.log
 .cocos-project.json
 .DS_Store

@@ -29,7 +29,7 @@
     "_active": true,
     "_components": [],
     "_prefab": {
-      "__id__": 71
+      "__id__": 73
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -60,7 +60,7 @@
     },
     "autoReleaseAssets": false,
     "_globals": {
-      "__id__": 72
+      "__id__": 74
     },
     "_id": "025137dc-f5c6-4ada-ba14-81330f109173"
   },
@@ -2013,7 +2013,7 @@
     "propertyPath": [
       "nextLevelName"
     ],
-    "value": ""
+    "value": "Level_3"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -2191,6 +2191,9 @@
       },
       {
         "__id__": 70
+      },
+      {
+        "__id__": 71
       }
     ],
     "removedComponents": []
@@ -2289,6 +2292,22 @@
     "value": false
   },
   {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 72
+    },
+    "propertyPath": [
+      "_active"
+    ],
+    "value": false
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "d5WJ9FflxL9rHgshiKIEnG"
+    ]
+  },
+  {
     "__type__": "cc.PrefabInfo",
     "root": null,
     "asset": null,
@@ -2310,28 +2329,28 @@
   {
     "__type__": "cc.SceneGlobals",
     "ambient": {
-      "__id__": 73
-    },
-    "shadows": {
-      "__id__": 74
-    },
-    "_skybox": {
       "__id__": 75
     },
-    "fog": {
+    "shadows": {
       "__id__": 76
     },
-    "octree": {
+    "_skybox": {
       "__id__": 77
     },
-    "skin": {
+    "fog": {
       "__id__": 78
     },
-    "lightProbeInfo": {
+    "octree": {
       "__id__": 79
     },
-    "postSettings": {
+    "skin": {
       "__id__": 80
+    },
+    "lightProbeInfo": {
+      "__id__": 81
+    },
+    "postSettings": {
+      "__id__": 82
     },
     "bakedWithStationaryMainLight": false,
     "bakedWithHighpLightmap": false

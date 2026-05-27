@@ -1,31 +1,33 @@
-import { _decorator, Component, Node, BoxCollider2D, Contact2DType, IPhysics2DContact, Collider2D, Vec3 } from 'cc';
-import { PlayerController } from './PlayerController'; // 确保路径正确
+import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact } from 'cc';
+import { PlayerController } from './PlayerController'; 
 const { ccclass, property } = _decorator;
 
 @ccclass('PressurePlate')
 export class PressurePlate extends Component {
 
-    // 使用 Set 来存储当前压在上面的所有节点，防止重复
+    // 💡 弹起状态的子节点 (对应 red_button0)
+    @property(Node)
+    public unpressedNode: Node | null = null;
+    
+    // 💡 按下状态的子节点 (对应 red_button1)
+    @property(Node)
+    public pressedNode: Node | null = null;
+
     private objectsOnPlate: Set<Node> = new Set();
-    
-    // 当前压板的状态
     public isPressed: boolean = false;
-    
-    // 记录初始 Y 坐标，用于视觉下沉效果
-    private originalY: number = 0;
-    
-    // 压下时的下沉深度（像素）
-    @property pressDepth: number = 5;
+
+    // 💡 新增：防抖延迟时间（秒），0.1秒足以过滤物理抖动，又不会让人觉得迟钝
+    @property public releaseDelay: number = 0.1;
+    private releaseTimer: number = 0;
 
     start() {
-        this.originalY = this.node.position.y;
-
-        let collider = this.getComponent(BoxCollider2D);
-        if (collider) {
-            // 监听传感器的进入和离开事件
-            collider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
-            collider.on(Contact2DType.END_CONTACT, this.onEndContact, this);
+        // 这里的 Collider 获取的是父节点上的 Sensor 感应区
+        let sensorCollider = this.getComponent(Collider2D);
+        if (sensorCollider) {
+            sensorCollider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
+            sensorCollider.on(Contact2DType.END_CONTACT, this.onEndContact, this);
         }
+        this.updateVisuals(false); // 初始为弹起状态
     }
 
     onBeginContact(selfCollider: Collider2D, otherCollider: Collider2D, contact: IPhysics2DContact | null) {
@@ -41,56 +43,57 @@ export class PressurePlate extends Component {
     }
 
     update(dt: number) {
-        // 实时检测压板上是否有“足够重”的物体
         let shouldPress = false;
 
         for (let node of this.objectsOnPlate) {
-            // 节点可能在拆卸/销毁时变无效，清理掉
             if (!node || !node.isValid) {
                 this.objectsOnPlate.delete(node);
                 continue;
             }
 
-            // 情况 1：是主角自身
             let playerCtrl = node.getComponent(PlayerController);
             if (playerCtrl) {
-                // 逻辑：只要有身体或者有基座，就是“重”的；如果两个都没（仅头），则不触发
+                // 有身体或有基座才够重
                 if (playerCtrl.hasBody || playerCtrl.hasBase) {
-                    shouldPress = true;
-                    break; 
+                    shouldPress = true; break; 
                 }
-            } 
-            // 情况 2：是拆卸下来的零件 (Body 或 Base)
-            else if (node.name.includes('Body') || node.name.includes('Base')) {
-                // 只要零件在压板上，就足够重
-                shouldPress = true;
-                break;
+            } else if (node.name.includes('Body') || node.name.includes('Base')) {
+                // 拆下的零件也够重
+                shouldPress = true; break;
             }
         }
 
-        // 更新状态并触发视觉变化
-        this.setPressedState(shouldPress);
+        // 💡 核心防抖逻辑：敏捷触发，延迟弹起
+        if (shouldPress) {
+            // 只要有人踩着，计时器永远是满的
+            this.releaseTimer = this.releaseDelay; 
+            // 敏捷性：立刻触发压下状态
+            this.setPressedState(true); 
+        } else {
+            // 没有人踩着时，开始倒计时
+            if (this.releaseTimer > 0) {
+                this.releaseTimer -= dt;
+            } else {
+                // 只有倒计时彻底结束，才允许机关弹起
+                this.setPressedState(false); 
+            }
+        }
     }
 
     private setPressedState(pressed: boolean) {
-        // 如果状态没变，直接返回
         if (this.isPressed === pressed) return;
-        
         this.isPressed = pressed;
 
-        // 视觉反馈：压板下沉或升起
-        let targetY = pressed ? (this.originalY - this.pressDepth) : this.originalY;
-        this.node.setPosition(new Vec3(this.node.position.x, targetY, this.node.position.z));
+        // 切换实体节点的显隐，物理碰撞体会自动跟随生效/失效！
+        this.updateVisuals(pressed);
 
-        // 💡 核心接口：向外广播信号！
-        // 之后的“门”或者“地台”只需要监听 'plate_state_changed' 这个事件就可以了
+        // 💡 疯狂广播信号！
         this.node.emit('plate_state_changed', this.isPressed);
-        
-        // 方便测试的控制台输出
-        if (this.isPressed) {
-            console.log("🟢 压板被触发了！(重量达标)");
-        } else {
-            console.log("🔴 压板弹起了！(重量不足或无物体)");
-        }
+        console.log(`📡 [压板 ${this.node.name}] 状态改变发射信号 -> ${this.isPressed ? '被压下' : '已弹起'}`);
+    }
+
+    private updateVisuals(pressed: boolean) {
+        if (this.unpressedNode) this.unpressedNode.active = !pressed;
+        if (this.pressedNode) this.pressedNode.active = pressed;
     }
 }
