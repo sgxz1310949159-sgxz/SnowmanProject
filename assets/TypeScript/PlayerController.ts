@@ -1,6 +1,13 @@
 import { _decorator, Component, Node, input, Input, EventKeyboard, KeyCode, RigidBody2D, Vec2, BoxCollider2D, CircleCollider2D, Collider2D, Contact2DType, IPhysics2DContact, Prefab, instantiate, Size, Vec3, director, find, SpriteFrame, Sprite, UITransform } from 'cc';
 const { ccclass, property } = _decorator;
 
+// 💡 新增：主角的三种形态枚举
+export enum PlayerState {
+    SOLID, // 固态（常规雪人，可拆卸、全控制）
+    WATER, // 水态（滑行、无法跳跃、无视部分机关）
+    GAS    // 气态（无法控制、垂直向上漂浮）
+}
+
 @ccclass('PlayerController')
 export class PlayerController extends Component {
 
@@ -35,6 +42,12 @@ export class PlayerController extends Component {
     @property(SpriteFrame) public skinHead: SpriteFrame | null = null;       
     @property(SpriteFrame) public skinTwo: SpriteFrame | null = null;        
     @property(SpriteFrame) public skinThree: SpriteFrame | null = null;      
+
+    // ======== 💡 三态核心变量与新皮肤槽位 ========
+    public currentState: PlayerState = PlayerState.SOLID;
+
+    @property(SpriteFrame) public skinWater: SpriteFrame | null = null; // 水状态贴图
+    @property(SpriteFrame) public skinGas: SpriteFrame | null = null;   // 气状态贴图
 
     // ======== 数值设定 ========
     @property public moveSpeed: number = 5;
@@ -173,6 +186,76 @@ export class PlayerController extends Component {
         }
     }
 
+    //💡 核心接口：改变主角的状态形态
+    public changeState(newState: PlayerState) {
+        if (this.currentState === newState) return;
+        
+        console.log(`🔄 主角形态切换: ${PlayerState[this.currentState]} -> ${PlayerState[newState]}`);
+        this.currentState = newState;
+
+        let sprite = this.getComponent(Sprite);
+        // 💡 新增：获取 UITransform 组件
+        let uiTrans = this.getComponent(UITransform); 
+
+        switch (newState) {
+            case PlayerState.SOLID:
+                if (this.rb) this.rb.gravityScale = 1.0;
+                if (this.boxCollider) this.boxCollider.enabled = true;
+                // 固态的 UITransform 和碰撞体已经在 updateColliderSize 里写得很完美了，直接调用即可
+                this.updateColliderSize(); 
+                break;
+
+            case PlayerState.WATER:
+                if (this.rb) this.rb.gravityScale = 1.0;
+                if (sprite && this.skinWater) sprite.spriteFrame = this.skinWater;
+                
+                if (uiTrans) {
+                    uiTrans.setContentSize(new Size(102, 18)); 
+                    // 💡 视觉偏移：把锚点 Y 值调高（比如 0.8 到 1.0 之间），
+                    // 这会让图片的渲染位置相对节点的原点整体往下沉，从而贴合地面！
+                    // 具体数值你需要根据水滩原图的留白情况在编辑器里微调一次。
+                    uiTrans.setAnchorPoint(new Vec2(0.5, 3.25)); 
+                }
+
+                if (this.boxCollider) this.boxCollider.enabled = false;
+                if (this.circleCollider) {
+                    this.circleCollider.enabled = true;
+                    // 物理偏移：极小的半径，并且往下偏移，和沉下来的图片对齐
+                    this.circleCollider.radius = 8;
+                    this.circleCollider.offset = new Vec2(0, -49.5); // 数值根据锚点下沉的程度微调
+                    this.circleCollider.apply();
+                }
+                break;
+
+            case PlayerState.GAS:
+                this.moveDir = 0;
+                if (this.rb) {
+                    this.rb.gravityScale = -0.3; 
+                    this.rb.linearVelocity = new Vec2(0, this.rb.linearVelocity.y);
+                }
+                if (sprite && this.skinGas) sprite.spriteFrame = this.skinGas;
+
+                // 💡 新增：重置气态的视觉尺寸和锚点
+                if (uiTrans) {
+                    // 请把这里的宽和高，替换为你美术同学给的“气团”原图实际像素尺寸！
+                    uiTrans.setContentSize(new Size(40, 40)); 
+                    // 气团在空中飘，锚点居中即可
+                    uiTrans.setAnchorPoint(new Vec2(0.5, 0.5)); 
+                }
+
+                if (this.boxCollider) this.boxCollider.enabled = false;
+                if (this.circleCollider) {
+                    this.circleCollider.enabled = true;
+                    this.circleCollider.radius = 15;
+                    this.circleCollider.offset = new Vec2(0, 0); 
+                    this.circleCollider.apply();
+                }
+                break;
+        }
+
+        if (this.rb) this.rb.wakeUp();
+    }
+
     public setControlEnable(enable: boolean) {
         this.isGameActive = enable;
         if (!enable) {
@@ -224,7 +307,10 @@ export class PlayerController extends Component {
     }
 
     jump() {
-        if (this.isPaused) return; // 只有暂停时才完全屏蔽
+        // 💡 拦截：只有固态（常规雪人）允许执行跳跃
+        if (this.currentState !== PlayerState.SOLID) return;
+        if (!this.isGameActive || this.isPaused) return;
+        if (this.isPaused) return; // 暂停时完全屏蔽
         
         // 💡 核心：永远记录玩家想跳跃的意图（预输入缓冲）
         this.jumpBufferTimer = this.jumpBufferDuration;
@@ -280,6 +366,9 @@ export class PlayerController extends Component {
     }
 
     detachPart() {
+        // 💡 拦截：只有固态允许拆卸
+        if (this.currentState !== PlayerState.SOLID) return;
+        if (!this.isGameActive || this.isPaused) return;
         if (!this.isGameActive || this.isPaused) return;
         if (this.hasBase) {
             this.hasBase = false;
@@ -329,6 +418,9 @@ export class PlayerController extends Component {
     }
 
     assemblePart() {
+        // 💡 拦截：只有固态允许组装
+        if (this.currentState !== PlayerState.SOLID) return;
+        if (!this.isGameActive || this.isPaused) return;
         if (!this.isGameActive || this.isPaused) return;
         const PICKUP_RANGE = 150;
 
@@ -380,7 +472,15 @@ export class PlayerController extends Component {
 
         if (this.rb && this.isGameActive && !this.isPaused) {
             let velocity = this.rb.linearVelocity;
-            this.rb.linearVelocity = new Vec2(this.moveDir * this.moveSpeed, velocity.y);
+
+            // 💡 核心改动：根据不同状态实施不同的移动物理
+            if (this.currentState === PlayerState.GAS) {
+                // 气态：强制 X 轴无法控制移动，保持纯垂直上升
+                this.rb.linearVelocity = new Vec2(0, velocity.y);
+            } else {
+                // 固态与水态：允许玩家控制左右移动
+                this.rb.linearVelocity = new Vec2(this.moveDir * this.moveSpeed, velocity.y);
+            }
 
             // 💡 混合检测：必须物理上接触到了东西，且没有极其剧烈的上下运动，才算在平地上
             let isGrounded = (this.groundContacts > 0) && (Math.abs(velocity.y) < 1.5); 

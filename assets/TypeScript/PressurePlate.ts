@@ -1,5 +1,5 @@
 import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact } from 'cc';
-import { PlayerController } from './PlayerController'; 
+import { PlayerController, PlayerState } from './PlayerController';
 const { ccclass, property } = _decorator;
 
 @ccclass('PressurePlate')
@@ -53,7 +53,10 @@ export class PressurePlate extends Component {
 
             let playerCtrl = node.getComponent(PlayerController);
             if (playerCtrl) {
-                // 有身体或有基座才够重
+                // 💡 新增核心拦截：只有当主角是【固态】时才允许触发压板！水态(WATER)和气态(GAS)直接跳过不计重
+                if (playerCtrl.currentState !== PlayerState.SOLID) continue;
+
+                // 有身体或有基座才够重（原本的逻辑保持不变）
                 if (playerCtrl.hasBody || playerCtrl.hasBase) {
                     shouldPress = true; break; 
                 }

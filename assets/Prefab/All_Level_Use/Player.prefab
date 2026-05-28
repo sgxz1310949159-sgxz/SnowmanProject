@@ -212,12 +212,22 @@
       "__uuid__": "80c176c8-f495-460b-aca1-c6faee430106@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
+    "skinWater": {
+      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinGas": {
+      "__uuid__": "29172fd7-82ce-4ab5-a151-34ad97953d32@e8591",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "moveSpeed": 5,
     "jumpForceHead": 10,
     "jumpForceTwo": 20,
     "jumpForceThree": 35,
     "throwForceX": 5,
     "detachUpForce": 15,
+    "coyoteDuration": 0.15,
+    "jumpBufferDuration": 0.2,
     "_id": ""
   },
   {
@@ -297,6 +307,7 @@
       "__id__": 0
     },
     "fileId": "7bzU5cWzNBwLX4T+ZbxFtg",
-    "instance": null
+    "instance": null,
+    "targetOverrides": null
   }
 ]
