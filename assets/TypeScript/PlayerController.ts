@@ -29,8 +29,9 @@ export class PlayerController extends Component {
     private detachedBaseNode: Node | null = null;
     private bodyLockX: number | null = null; 
     private baseLockX: number | null = null; 
-    private bodyFlyCooldownOver: boolean = true;
-    private baseFlyCooldownOver: boolean = true;
+    // 💡 开放权限：允许大炮等外部机关临时挂起零件的 X 轴锁死机制
+    public bodyFlyCooldownOver: boolean = true;
+    public baseFlyCooldownOver: boolean = true;
 
     // ======== 预制体绑定 (需在编辑器拖拽) ========
     @property(Prefab) public bodyPrefab: Prefab | null = null;

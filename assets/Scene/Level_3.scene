@@ -1509,7 +1509,7 @@
     "propertyPath": [
       "nextLevelName"
     ],
-    "value": ""
+    "value": "Level_4"
   },
   {
     "__type__": "cc.TargetInfo",

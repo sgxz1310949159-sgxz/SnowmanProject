@@ -1,70 +1,160 @@
-import { _decorator, Component, Node, BoxCollider2D, Contact2DType, Collider2D, IPhysics2DContact, RigidBody2D, Vec2 } from 'cc';
-import { PlayerController } from './PlayerController';
+import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, RigidBody2D, Vec2, Vec3, find } from 'cc';
+import { PlayerController, PlayerState } from './PlayerController';
 const { ccclass, property } = _decorator;
 
 @ccclass('Cannon')
 export class Cannon extends Component {
 
-    @property({ tooltip: "发射力度" })
-    public launchForce: number = 50;
+    // 删掉原本的 launchForce，替换为以下精细化力度
+    @property({ tooltip: "1. 单独头的发射速度" })
+    public speedHeadOnly: number = 30;
 
-    @property({ tooltip: "发射角度 (0度向右，90度向上，180度向左)" })
-    public launchAngle: number = 90;
+    @property({ tooltip: "2. 头+身体组合的发射速度 (包含完整三段体)" })
+    public speedHeadAndBody: number = 25;
 
-    @property({ tooltip: "发射后玩家恢复控制的延迟时间（秒）" })
-    public controlRestoreDelay: number = 0.5;
+    @property({ tooltip: "3. 单独身体的发射速度" })
+    public speedBodyOnly: number = 25;
+
+    @property({ tooltip: "4. 单独基座的发射速度" })
+    public speedBaseOnly: number = 20;
+
+    @property({ tooltip: "发射角度 (0度向右，90度向上)" })
+    public launchAngle: number = 45;
+
+    @property(Node) 
+    public interactButton: Node | null = null; // 靠近门时显示的按钮
+    
+    @property(Node) 
+    public barrelExit: Node | null = null;     // 炮口发射位置点
+
+    private playerInZone: boolean = false;
+    private currentPlayer: PlayerController | null = null;
 
     start() {
-        let collider = this.getComponent(BoxCollider2D);
+        if (this.interactButton) {
+            this.interactButton.active = false;
+            this.interactButton.on(Node.EventType.TOUCH_END, this.onInteractClick, this);
+        }
+
+        let collider = this.getComponent(Collider2D);
         if (collider) {
-            // 监听物体进入大炮筒的事件
             collider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
+            collider.on(Contact2DType.END_CONTACT, this.onEndContact, this);
         }
     }
 
     onBeginContact(selfCollider: Collider2D, otherCollider: Collider2D, contact: IPhysics2DContact | null) {
         if (!otherCollider || !otherCollider.node) return;
-
         let targetNode = otherCollider.node;
-        let targetRb = targetNode.getComponent(RigidBody2D);
 
-        if (targetRb) {
-            // 计算发射方向向量 (角度转弧度)
-            let angleRad = this.launchAngle * Math.PI / 180;
-            let launchVector = new Vec2(
-                Math.cos(angleRad) * this.launchForce,
-                Math.sin(angleRad) * this.launchForce
-            );
-
-            // 💡 特殊处理：如果是主角（头）被吸入大炮
-            let playerCtrl = targetNode.getComponent(PlayerController);
-            if (playerCtrl) {
-                // 发射期间短暂剥夺玩家的键盘/UI控制权，防止玩家在空中乱动跟大炮惯性对着干
-                playerCtrl.setControlEnable(false);
-
-                // 瞬间抹平主角当前的运动速度，防止进入大炮前的残余速度影响发射轨迹
-                targetRb.linearVelocity = new Vec2(0, 0);
-
-                // 轰！发射出去
-                targetRb.applyLinearImpulseToCenter(launchVector, true);
-
-                // 延迟一段时间后，恢复玩家的控制权
-                this.scheduleOnce(() => {
-                    if (playerCtrl && playerCtrl.isValid) {
-                        playerCtrl.setControlEnable(true);
-                    }
-                }, this.controlRestoreDelay);
-
-                console.log(`💥 大炮轰飞了雪人核心！角度: ${this.launchAngle}, 力度: ${this.launchForce}`);
-            } 
-            // 💡 处理情况 2：如果是拆下来的独立零件 (Body 或 Base)
-            else if (targetNode.name.includes('Body') || targetNode.name.includes('Base')) {
-                // 零件直接抹平速度并轰飞
-                targetRb.linearVelocity = new Vec2(0, 0);
-                targetRb.applyLinearImpulseToCenter(launchVector, true);
-
-                console.log(`💥 大炮轰飞了雪人零件: ${targetNode.name}`);
-            }
+        // 1. 判断是否是主角
+        let playerCtrl = targetNode.getComponent(PlayerController);
+        if (playerCtrl) {
+            // 💡 状态防线：水态和气态直接无视大炮入口
+            if (playerCtrl.currentState !== PlayerState.SOLID) return;
+            
+            this.playerInZone = true;
+            this.currentPlayer = playerCtrl;
+            if (this.interactButton) this.interactButton.active = true;
+            return;
         }
+
+        // 2. 判断是否是拆卸的零件 (一旦接触，直接自动吸入！)
+        if (targetNode.name.includes('Body') || targetNode.name.includes('Base')) {
+            this.loadAndFire(targetNode, false);
+        }
+    }
+
+    onEndContact(selfCollider: Collider2D, otherCollider: Collider2D, contact: IPhysics2DContact | null) {
+        if (!otherCollider || !otherCollider.node) return;
+        let playerCtrl = otherCollider.node.getComponent(PlayerController);
+        
+        // 只有当离开的是主角，才隐藏按钮
+        if (playerCtrl && playerCtrl === this.currentPlayer) {
+            this.playerInZone = false;
+            this.currentPlayer = null;
+            if (this.interactButton) this.interactButton.active = false;
+        }
+    }
+
+    onInteractClick() {
+        if (this.playerInZone && this.currentPlayer) {
+            this.loadAndFire(this.currentPlayer.node, true);
+            
+            // 进炮后清理状态
+            this.playerInZone = false;
+            this.currentPlayer = null;
+            if (this.interactButton) this.interactButton.active = false;
+        }
+    }
+
+    /**
+     * 💡 装填并发射核心逻辑
+     */
+    private loadAndFire(targetNode: Node, isPlayer: boolean) {
+        targetNode.active = false; 
+        console.log(`📥 [${targetNode.name}] 已装入大炮，等待 0.5s...`);
+        
+        // 💡 关键修复 1：在给大炮发射速度【之前】，提前剥夺主角控制权！
+        // 因为 setControlEnable(false) 内部会强制清零 X 轴，必须让它先清零，大炮再给速度
+        let playerCtrl: PlayerController | null = null;
+        if (isPlayer) {
+            playerCtrl = targetNode.getComponent(PlayerController);
+            if (playerCtrl) playerCtrl.setControlEnable(false); 
+        }
+
+        this.scheduleOnce(() => {
+            if (!targetNode.isValid) return;
+
+            if (this.barrelExit) {
+                targetNode.worldPosition = this.barrelExit.worldPosition;
+            }
+            targetNode.active = true;
+            
+            let rb = targetNode.getComponent(RigidBody2D);
+            if (rb) {
+                let launchSpeed = 0;
+                
+                // 1. 判断是主角还是零件，赋予不同速度
+                if (isPlayer && playerCtrl) {
+                    launchSpeed = playerCtrl.hasBody ? this.speedHeadAndBody : this.speedHeadOnly;
+                } else {
+                    if (targetNode.name.includes('Body')) launchSpeed = this.speedBodyOnly;
+                    else if (targetNode.name.includes('Base')) launchSpeed = this.speedBaseOnly;
+
+                    // 💡 关键修复 2：解除 PlayerController 对零件 X 轴的无脑锁死！
+                    // 找到场上的主角控制台，让它在接下来的 1.5 秒内，不要去强制锁死零件的 X 轴
+                    let mainPlayer = targetNode.parent?.getChildByName('Player') || find("Canvas/Player") || find("Player");
+                    if (mainPlayer) {
+                        let mainCtrl = mainPlayer.getComponent(PlayerController);
+                        if (mainCtrl) {
+                            if (targetNode.name.includes('Body')) {
+                                mainCtrl.bodyFlyCooldownOver = false; // 临时放开锁定
+                                this.scheduleOnce(() => { if (mainCtrl.isValid) mainCtrl.bodyFlyCooldownOver = true; }, 1.5); 
+                            } else if (targetNode.name.includes('Base')) {
+                                mainCtrl.baseFlyCooldownOver = false;
+                                this.scheduleOnce(() => { if (mainCtrl.isValid) mainCtrl.baseFlyCooldownOver = true; }, 1.5);
+                            }
+                        }
+                    }
+                }
+
+                // 💡 2. 赋予终极物理速度 (此时赋予的速度绝不会再被别的代码覆盖了)
+                let angleRad = this.launchAngle * Math.PI / 180;
+                rb.linearVelocity = new Vec2(
+                    Math.cos(angleRad) * launchSpeed, 
+                    Math.sin(angleRad) * launchSpeed
+                );
+            }
+
+            // 💡 主角出膛后 0.5s 恢复空中左右控制权，以保障平台跳跃的操作手感
+            if (isPlayer && playerCtrl) {
+                this.scheduleOnce(() => {
+                    if (playerCtrl.isValid) playerCtrl.setControlEnable(true);
+                }, 0.5); 
+            }
+            
+            console.log(`💥 发射！当前炮弹: ${targetNode.name}, 角度: ${this.launchAngle}`);
+        }, 0.5);
     }
 }
