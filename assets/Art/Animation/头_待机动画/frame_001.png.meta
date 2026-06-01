@@ -20,8 +20,8 @@
         "imageUuidOrDatabaseUri": "cd84b38b-ca36-4122-a864-bce9a8d0b27d",
         "isUuid": true,
         "visible": false,
-        "minfilter": "linear",
-        "magfilter": "linear",
+        "minfilter": "nearest",
+        "magfilter": "nearest",
         "mipfilter": "none",
         "anisotropy": 0
       },
