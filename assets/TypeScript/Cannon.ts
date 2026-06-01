@@ -122,18 +122,60 @@ export class Cannon extends Component {
                     if (targetNode.name.includes('Body')) launchSpeed = this.speedBodyOnly;
                     else if (targetNode.name.includes('Base')) launchSpeed = this.speedBaseOnly;
 
-                    // 💡 关键修复 2：解除 PlayerController 对零件 X 轴的无脑锁死！
-                    // 找到场上的主角控制台，让它在接下来的 1.5 秒内，不要去强制锁死零件的 X 轴
+                    // 💡 关键修复 2：彻底重写零件的免锁死机制！
                     let mainPlayer = targetNode.parent?.getChildByName('Player') || find("Canvas/Player") || find("Player");
                     if (mainPlayer) {
                         let mainCtrl = mainPlayer.getComponent(PlayerController);
                         if (mainCtrl) {
                             if (targetNode.name.includes('Body')) {
-                                mainCtrl.bodyFlyCooldownOver = false; // 临时放开锁定
-                                this.scheduleOnce(() => { if (mainCtrl.isValid) mainCtrl.bodyFlyCooldownOver = true; }, 1.5); 
+                                mainCtrl.bodyFlyCooldownOver = false;
+                                mainCtrl.bodyLockX = null; 
+                                
+                                // 💡 动态落地检测循环：连续检测到 Y 轴速度为 0，才算真正落地
+                                let consecutiveZeroY = 0;
+                                let checkBodyLanded = () => {
+                                    if (!targetNode.isValid || !mainCtrl.isValid) return;
+                                    let rb = targetNode.getComponent(RigidBody2D);
+                                    if (rb && Math.abs(rb.linearVelocity.y) < 0.2) {
+                                        consecutiveZeroY++;
+                                    } else {
+                                        consecutiveZeroY = 0; // 一旦有上下运动，重新计数（防止在抛物线最高点误判）
+                                    }
+                                    
+                                    if (consecutiveZeroY >= 2) {
+                                        // 连续两次检测都在平地上，说明真落地了，重新上锁！
+                                        mainCtrl.bodyFlyCooldownOver = true;
+                                        mainCtrl.bodyLockX = targetNode.position.x;
+                                    } else {
+                                        // 没落地，0.1秒后再测一次
+                                        this.scheduleOnce(checkBodyLanded, 0.1);
+                                    }
+                                };
+                                // 零件飞出 0.5 秒后再开始检测，防止出膛瞬间误判
+                                this.scheduleOnce(checkBodyLanded, 0.5); 
+
                             } else if (targetNode.name.includes('Base')) {
                                 mainCtrl.baseFlyCooldownOver = false;
-                                this.scheduleOnce(() => { if (mainCtrl.isValid) mainCtrl.baseFlyCooldownOver = true; }, 1.5);
+                                mainCtrl.baseLockX = null;
+                                
+                                let consecutiveZeroY = 0;
+                                let checkBaseLanded = () => {
+                                    if (!targetNode.isValid || !mainCtrl.isValid) return;
+                                    let rb = targetNode.getComponent(RigidBody2D);
+                                    if (rb && Math.abs(rb.linearVelocity.y) < 0.2) {
+                                        consecutiveZeroY++;
+                                    } else {
+                                        consecutiveZeroY = 0;
+                                    }
+                                    
+                                    if (consecutiveZeroY >= 2) {
+                                        mainCtrl.baseFlyCooldownOver = true;
+                                        mainCtrl.baseLockX = targetNode.position.x;
+                                    } else {
+                                        this.scheduleOnce(checkBaseLanded, 0.1);
+                                    }
+                                };
+                                this.scheduleOnce(checkBaseLanded, 0.5);
                             }
                         }
                     }

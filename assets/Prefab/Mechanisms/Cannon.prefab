@@ -688,11 +688,11 @@
     "__prefab": {
       "__id__": 29
     },
-    "speedHeadOnly": 30,
+    "speedHeadOnly": 25,
     "speedHeadAndBody": 25,
-    "speedBodyOnly": 25,
-    "speedBaseOnly": 20,
-    "launchAngle": 90,
+    "speedBodyOnly": 20,
+    "speedBaseOnly": 15,
+    "launchAngle": 45,
     "interactButton": {
       "__id__": 2
     },

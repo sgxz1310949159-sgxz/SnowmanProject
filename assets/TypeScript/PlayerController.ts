@@ -27,8 +27,9 @@ export class PlayerController extends Component {
     public hasBase: boolean = true; 
     private detachedBodyNode: Node | null = null;
     private detachedBaseNode: Node | null = null;
-    private bodyLockX: number | null = null; 
-    private baseLockX: number | null = null; 
+    // 💡 开放权限：让外部脚本能修改坐标锁
+    public bodyLockX: number | null = null;
+    public baseLockX: number | null = null;
     // 💡 开放权限：允许大炮等外部机关临时挂起零件的 X 轴锁死机制
     public bodyFlyCooldownOver: boolean = true;
     public baseFlyCooldownOver: boolean = true;
@@ -474,17 +475,28 @@ export class PlayerController extends Component {
         if (this.rb && this.isGameActive && !this.isPaused) {
             let velocity = this.rb.linearVelocity;
 
-            // 💡 核心改动：根据不同状态实施不同的移动物理
+            // 💡 关键修复：把地面检测提前到赋速之前！
+            let isGrounded = (this.groundContacts > 0) && (Math.abs(velocity.y) < 1.5); 
+
+            // 核心改动：根据不同状态实施不同的移动物理
             if (this.currentState === PlayerState.GAS) {
-                // 气态：强制 X 轴无法控制移动，保持纯垂直上升
                 this.rb.linearVelocity = new Vec2(0, velocity.y);
             } else {
-                // 固态与水态：允许玩家控制左右移动
-                this.rb.linearVelocity = new Vec2(this.moveDir * this.moveSpeed, velocity.y);
+                // 固态与水态
+                if (this.moveDir !== 0) {
+                    // 玩家按了方向键，听玩家的（空中也可以微调方向）
+                    this.rb.linearVelocity = new Vec2(this.moveDir * this.moveSpeed, velocity.y);
+                } else {
+                    // 💡 玩家没按方向键时的智能处理
+                    if (isGrounded) {
+                        // 在地面上：立刻刹车
+                        this.rb.linearVelocity = new Vec2(0, velocity.y);
+                    } else {
+                        // 在空中（如被大炮轰飞）：绝不刹车，保留当前的物理惯性！
+                        this.rb.linearVelocity = new Vec2(velocity.x, velocity.y); 
+                    }
+                }
             }
-
-            // 💡 混合检测：必须物理上接触到了东西，且没有极其剧烈的上下运动，才算在平地上
-            let isGrounded = (this.groundContacts > 0) && (Math.abs(velocity.y) < 1.5); 
 
             if (isGrounded) {
                 this.coyoteTimer = this.coyoteDuration;
