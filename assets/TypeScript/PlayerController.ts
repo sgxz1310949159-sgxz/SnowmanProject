@@ -212,6 +212,9 @@ export class PlayerController extends Component {
                 break;
 
             case PlayerState.WATER:
+                // 💡 补全防线：强制停止固态的动画，防止雪人帧序列把水滩贴图覆盖掉！
+                if (this.anim) this.anim.stop();
+
                 if (this.rb) this.rb.gravityScale = 1.0;
                 if (sprite && this.skinWater) sprite.spriteFrame = this.skinWater;
                 
@@ -234,6 +237,9 @@ export class PlayerController extends Component {
                 break;
 
             case PlayerState.GAS:
+                // 💡 补全防线：强制停止固态的动画！
+                if (this.anim) this.anim.stop();
+
                 this.moveDir = 0;
                 if (this.rb) {
                     this.rb.gravityScale = -0.3; 
@@ -562,10 +568,15 @@ export class PlayerController extends Component {
 
         this.playAnim(clipName);
 
-        // 朝向翻转
+        // 💡 修复：只有当目标朝向和当前实际朝向不一致时，才调用 setScale！
         if (this.lastFacingDir !== 0) {
             let scale = this.node.scale;
-            this.node.setScale(Math.abs(scale.x) * this.lastFacingDir, scale.y, scale.z);
+            let targetScaleX = Math.abs(scale.x) * this.lastFacingDir;
+            
+            // 加入状态拦截：拒绝无意义的逐帧设值
+            if (scale.x !== targetScaleX) {
+                this.node.setScale(targetScaleX, scale.y, scale.z);
+            }
         }
     }
 

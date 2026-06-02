@@ -26,8 +26,9 @@ export class TemperatureTrigger extends Component {
     private isMachineOn: boolean = false;
     private machineTimer: number = 0;        // 机器持续开启的时间倒计时 (3秒)
     
-    private playerInZone: boolean = false;
-    private exposureTimer: number = 0;       // 玩家在开启机器内的持续暴露时间 (满1秒触发)
+    // 💡 升级：用 Set 记录当前进入了机关的碰撞体数量
+    private activeColliders: Set<Collider2D> = new Set(); 
+    private exposureTimer: number = 0;       
     private currentPlayer: PlayerController | null = null;
 
     start() {
@@ -49,6 +50,7 @@ export class TemperatureTrigger extends Component {
 
     // 💡 玩家按下按钮，启动机器
     turnOnMachine() {
+        console.log(`点击了开启按钮！机关当前运行状态 isMachineOn = ${this.isMachineOn}`);
         if (this.isMachineOn) return; // 已经在运行就忽略
         
         console.log("⚡ 机关已开启，持续 3 秒！");
@@ -62,8 +64,9 @@ export class TemperatureTrigger extends Component {
         let player = otherCollider.node.getComponent(PlayerController);
         if (!player) return; 
 
-        // 玩家进入范围，记录玩家并显示按钮
-        this.playerInZone = true;
+        // 💡 升级：把碰到的碰撞体加入集合
+        this.activeColliders.add(otherCollider);
+        
         this.currentPlayer = player;
         if (this.interactButton) this.interactButton.active = true;
     }
@@ -73,34 +76,35 @@ export class TemperatureTrigger extends Component {
         let player = otherCollider.node.getComponent(PlayerController);
         if (!player) return;
 
-        // 玩家离开范围，隐藏按钮，打断一切暴露计时
-        this.playerInZone = false;
-        this.currentPlayer = null;
-        this.exposureTimer = 0; 
-        if (this.interactButton) this.interactButton.active = false;
+        // 💡 升级：把离开的碰撞体从集合中移除
+        this.activeColliders.delete(otherCollider);
+
+        // 只有当集合为空（雪人的方形和圆形都彻底离开了），才重置计时！
+        if (this.activeColliders.size === 0) {
+            this.currentPlayer = null;
+            this.exposureTimer = 0; 
+            if (this.interactButton) this.interactButton.active = false;
+        }
     }
 
     update(dt: number) {
-        // 1. 机器运行倒计时逻辑
+        // 1. 机器运行倒计时逻辑 (保持不动)
         if (this.isMachineOn) {
             this.machineTimer -= dt;
             if (this.machineTimer <= 0) {
-                // 时间到，机器关闭
                 this.isMachineOn = false;
-                this.exposureTimer = 0; // 机器关闭，打断加热/制冷
+                this.exposureTimer = 0; 
                 this.updateVisual(false);
-                console.log("🔌 机关时间到，已自动关闭！");
             }
         }
 
-        // 2. 玩家暴露时间累积逻辑 (前提：机器开着 且 玩家在里面)
-        if (this.isMachineOn && this.playerInZone && this.currentPlayer) {
+        // 2. 玩家暴露时间累积逻辑
+        // 💡 升级判断：只要集合里有东西，就说明玩家还在里面
+        if (this.isMachineOn && this.activeColliders.size > 0 && this.currentPlayer) {
             this.exposureTimer += dt;
             
-            // 💡 达到 1 秒的物理规律阈值
             if (this.exposureTimer >= 1.0) {
                 this.triggerStateChange(this.currentPlayer);
-                // 触发后重置，防止同一秒内疯狂触发几十次
                 this.exposureTimer = 0; 
             }
         }
