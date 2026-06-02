@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, input, Input, EventKeyboard, KeyCode, RigidBody2D, Vec2, BoxCollider2D, CircleCollider2D, Collider2D, Contact2DType, IPhysics2DContact, Prefab, instantiate, Size, Vec3, director, find, SpriteFrame, Sprite, UITransform } from 'cc';
+import { _decorator, Component, Node, input, Input, EventKeyboard, KeyCode, RigidBody2D, Vec2, BoxCollider2D, CircleCollider2D, Collider2D, Contact2DType, IPhysics2DContact, Prefab, instantiate, Size, Vec3, director, find, SpriteFrame, Sprite, UITransform, Animation } from 'cc';
 const { ccclass, property } = _decorator;
 
 // 💡 新增：主角的三种形态枚举
@@ -12,11 +12,13 @@ export enum PlayerState {
 export class PlayerController extends Component {
 
     private rb: RigidBody2D | null = null;
-    private boxCollider: BoxCollider2D | null = null; 
-    private circleCollider: CircleCollider2D | null = null; 
+    private boxCollider: BoxCollider2D | null = null;
+    private circleCollider: CircleCollider2D | null = null;
+    private anim: Animation | null = null;
 
-    private moveDir: number = 0; 
-    private lastFacingDir: number = 1; 
+    private moveDir: number = 0;
+    private lastFacingDir: number = 1;
+    private currentAnimClip: string = ''; 
 
     // ======== 系统状态大管家 ========
     public isGameActive: boolean = true; 
@@ -95,8 +97,9 @@ export class PlayerController extends Component {
         if (btnRestartLose) btnRestartLose.on(Node.EventType.TOUCH_END, this.onBtnRestartClick, this);
 
         this.rb = this.getComponent(RigidBody2D);
-        this.boxCollider = this.getComponent(BoxCollider2D); 
-        this.circleCollider = this.getComponent(CircleCollider2D); 
+        this.boxCollider = this.getComponent(BoxCollider2D);
+        this.circleCollider = this.getComponent(CircleCollider2D);
+        this.anim = this.getComponent(Animation); 
         
         if (this.rb) this.rb.enabledContactListener = true; 
 
@@ -204,7 +207,8 @@ export class PlayerController extends Component {
                 if (this.rb) this.rb.gravityScale = 1.0;
                 if (this.boxCollider) this.boxCollider.enabled = true;
                 // 固态的 UITransform 和碰撞体已经在 updateColliderSize 里写得很完美了，直接调用即可
-                this.updateColliderSize(); 
+                this.updateColliderSize();
+                this.currentAnimClip = ''; // 重置动画状态，确保切换回来时重新播放
                 break;
 
             case PlayerState.WATER:
@@ -528,5 +532,83 @@ export class PlayerController extends Component {
                 this.baseLockX = this.detachedBaseNode.position.x;
             }
         }
+
+        // 动画更新
+        this.updateAnimation(deltaTime);
+    }
+
+    /**
+     * 根据角色状态选择并播放动画
+     */
+    private updateAnimation(_deltaTime: number) {
+        if (!this.anim) return;
+
+        // 非固态不播放行走/跳跃动画
+        if (this.currentState !== PlayerState.SOLID) return;
+
+        let clipName: string;
+
+        // 确定使用哪套动画（anim_1 / anim_2 / anim_3）
+        if (!this.hasBody && !this.hasBase) {
+            // 仅头部 → 待机
+            clipName = 'anim_1_idle';
+        } else if (this.hasBody && !this.hasBase) {
+            // 两段体
+            clipName = this.getAnimClip_2();
+        } else {
+            // 三段体
+            clipName = this.getAnimClip_3();
+        }
+
+        this.playAnim(clipName);
+
+        // 朝向翻转
+        if (this.lastFacingDir !== 0) {
+            let scale = this.node.scale;
+            this.node.setScale(Math.abs(scale.x) * this.lastFacingDir, scale.y, scale.z);
+        }
+    }
+
+    /**
+     * 三段体动画选择
+     */
+    private getAnimClip_3(): string {
+        let velocity = this.rb ? this.rb.linearVelocity.y : 0;
+        let isGrounded = this.groundContacts > 0 && Math.abs(velocity) < 1.5;
+
+        if (!isGrounded) {
+            return 'anim_3_jump';
+        }
+        if (this.moveDir !== 0) {
+            return 'anim_3_walk';
+        }
+        return 'anim_3_idle';
+    }
+
+    /**
+     * 两段体动画选择
+     */
+    private getAnimClip_2(): string {
+        let velocity = this.rb ? this.rb.linearVelocity.y : 0;
+        let isGrounded = this.groundContacts > 0 && Math.abs(velocity) < 1.5;
+
+        if (!isGrounded) {
+            return 'anim_2_jump';
+        }
+        if (this.moveDir !== 0) {
+            return 'anim_2_walk';
+        }
+        return 'anim_2_idle';
+    }
+
+    /**
+     * 播放指定动画（避免重复播放同一个）
+     */
+    private playAnim(clipName: string) {
+        if (!this.anim) return;
+        if (this.currentAnimClip === clipName) return; // 已在播放，不重复触发
+
+        this.currentAnimClip = clipName;
+        this.anim.play(clipName);
     }
 }
