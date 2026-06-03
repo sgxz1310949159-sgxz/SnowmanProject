@@ -45,8 +45,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -464.292,
-      "y": 220.682,
+      "x": 0,
+      "y": 0,
       "z": 0
     },
     "_lrot": {
@@ -102,8 +102,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 464.292,
-      "y": -220.68200000000002,
+      "x": 110,
+      "y": 0,
       "z": 0
     },
     "_lrot": {
@@ -458,8 +458,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 111,
-      "height": 112
+      "width": 130.5,
+      "height": 221
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -495,12 +495,12 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "29172fd7-82ce-4ab5-a151-34ad97953d32@e8591",
+      "__uuid__": "3605a563-2b32-4d59-b536-7ee0a74e199f@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
     "_fillType": 0,
-    "_sizeMode": 1,
+    "_sizeMode": 0,
     "_fillCenter": {
       "__type__": "cc.Vec2",
       "x": 0,
@@ -510,10 +510,7 @@
     "_fillRange": 0,
     "_isTrimmedMode": true,
     "_useGrayscale": false,
-    "_atlas": {
-      "__uuid__": "29172fd7-82ce-4ab5-a151-34ad97953d32",
-      "__expectedType__": "cc.SpriteAtlas"
-    },
+    "_atlas": null,
     "_id": ""
   },
   {
@@ -535,11 +532,11 @@
     "type": 1,
     "intensity": 1,
     "spriteOff": {
-      "__uuid__": "29172fd7-82ce-4ab5-a151-34ad97953d32@e8591",
+      "__uuid__": "3605a563-2b32-4d59-b536-7ee0a74e199f@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "spriteOn": {
-      "__uuid__": "fb5477d1-ef52-4c77-baa8-06d574cf4027@eeaa6",
+      "__uuid__": "ddadb953-8345-46f6-9204-da35344f36ee@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "interactButton": {
@@ -610,8 +607,8 @@
     },
     "_size": {
       "__type__": "cc.Size",
-      "width": 100,
-      "height": 100
+      "width": 130.5,
+      "height": 221
     },
     "_id": ""
   },
@@ -628,6 +625,7 @@
       "__id__": 0
     },
     "fileId": "5aOgQAIdFGA6hSVcH+q+nZ",
+    "instance": null,
     "targetOverrides": null
   }
 ]
