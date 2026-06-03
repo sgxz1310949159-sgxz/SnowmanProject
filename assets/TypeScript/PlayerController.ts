@@ -47,11 +47,30 @@ export class PlayerController extends Component {
     @property(SpriteFrame) public skinTwo: SpriteFrame | null = null;        
     @property(SpriteFrame) public skinThree: SpriteFrame | null = null;      
 
-    // ======== 💡 三态核心变量与新皮肤槽位 ========
+    // ======== 💡 三态核心变量与水态专属蒙皮槽位 ========
     public currentState: PlayerState = PlayerState.SOLID;
 
-    @property(SpriteFrame) public skinWater: SpriteFrame | null = null; // 水状态贴图
-    @property(SpriteFrame) public skinGas: SpriteFrame | null = null;   // 气状态贴图
+    // 独立零件当前的状态（用于大炮或合成时的状态判断）
+    public bodyPartState: PlayerState = PlayerState.SOLID;
+    public basePartState: PlayerState = PlayerState.SOLID;
+
+    // ======== 💡 液态专属蒙皮槽位 ========
+    @property(SpriteFrame) public skinWaterThree: SpriteFrame | null = null; // 水态：三段完全体
+    @property(SpriteFrame) public skinWaterTwo: SpriteFrame | null = null;   // 水态：头+身
+    @property(SpriteFrame) public skinWaterHead: SpriteFrame | null = null;  // 水态：单独头
+    @property(SpriteFrame) public skinWaterBody: SpriteFrame | null = null;  // 水态：单独身体零件
+    @property(SpriteFrame) public skinWaterBase: SpriteFrame | null = null;  // 水态：单独基座零件
+    
+    // ======== 💡 气态专属蒙皮槽位 ========
+    @property(SpriteFrame) public skinGasThree: SpriteFrame | null = null; // 气态：三段完全体
+    @property(SpriteFrame) public skinGasTwo: SpriteFrame | null = null;   // 气态：头+身
+    @property(SpriteFrame) public skinGasHead: SpriteFrame | null = null;  // 气态：单独头
+    @property(SpriteFrame) public skinGasBody: SpriteFrame | null = null;  // 气态：单独身体零件
+    @property(SpriteFrame) public skinGasBase: SpriteFrame | null = null;  // 气态：单独基座零件
+
+    // 💡 新增：供气态/水态零件重新冻结为固态时使用的美术贴图
+    @property(SpriteFrame) public skinSolidBody: SpriteFrame | null = null; // 固态：单独身体零件
+    @property(SpriteFrame) public skinSolidBase: SpriteFrame | null = null; // 固态：单独基座零件
 
     // ======== 数值设定 ========
     @property public moveSpeed: number = 5;
@@ -212,60 +231,92 @@ export class PlayerController extends Component {
                 break;
 
             case PlayerState.WATER:
-                // 💡 补全防线：强制停止固态的动画，防止雪人帧序列把水滩贴图覆盖掉！
-                if (this.anim) this.anim.stop();
-
+                if (this.anim) this.anim.stop(); 
                 if (this.rb) this.rb.gravityScale = 1.0;
-                if (sprite && this.skinWater) sprite.spriteFrame = this.skinWater;
                 
-                if (uiTrans) {
-                    uiTrans.setContentSize(new Size(102, 18)); 
-                    // 💡 视觉偏移：把锚点 Y 值调高（比如 0.8 到 1.0 之间），
-                    // 这会让图片的渲染位置相对节点的原点整体往下沉，从而贴合地面！
-                    // 具体数值你需要根据水滩原图的留白情况在编辑器里微调一次。
-                    uiTrans.setAnchorPoint(new Vec2(0.5, 3.25)); 
-                }
-
-                if (this.boxCollider) this.boxCollider.enabled = false;
-                if (this.circleCollider) {
-                    this.circleCollider.enabled = true;
-                    // 物理偏移：极小的半径，并且往下偏移，和沉下来的图片对齐
-                    this.circleCollider.radius = 8;
-                    this.circleCollider.offset = new Vec2(0, -49.5); // 数值根据锚点下沉的程度微调
-                    this.circleCollider.apply();
-                }
+                // 💡 直接调用动态适配函数！
+                this.updateWaterColliderSize();
                 break;
 
             case PlayerState.GAS:
-                // 💡 补全防线：强制停止固态的动画！
                 if (this.anim) this.anim.stop();
-
                 this.moveDir = 0;
                 if (this.rb) {
                     this.rb.gravityScale = -0.3; 
                     this.rb.linearVelocity = new Vec2(0, this.rb.linearVelocity.y);
                 }
-                if (sprite && this.skinGas) sprite.spriteFrame = this.skinGas;
-
-                // 💡 新增：重置气态的视觉尺寸和锚点
-                if (uiTrans) {
-                    // 请把这里的宽和高，替换为你美术同学给的“气团”原图实际像素尺寸！
-                    uiTrans.setContentSize(new Size(40, 40)); 
-                    // 气团在空中飘，锚点居中即可
-                    uiTrans.setAnchorPoint(new Vec2(0.5, 0.5)); 
-                }
-
-                if (this.boxCollider) this.boxCollider.enabled = false;
-                if (this.circleCollider) {
-                    this.circleCollider.enabled = true;
-                    this.circleCollider.radius = 15;
-                    this.circleCollider.offset = new Vec2(0, 0); 
-                    this.circleCollider.apply();
-                }
+                
+                // 💡 视觉与碰撞体直接交给动态适配函数处理！
+                this.updateGasColliderSize();
                 break;
         }
 
         if (this.rb) this.rb.wakeUp();
+    }
+
+    /**
+     * 💡 供温度机关调用：改变场上独立零件的形态
+     */
+    public changePartState(partNode: Node, newState: PlayerState) {
+        let isBody = partNode.name.includes('Body');
+        if (isBody) this.bodyPartState = newState;
+        else this.basePartState = newState;
+
+        let sprite = partNode.getComponent(Sprite);
+        let uiTrans = partNode.getComponent(UITransform);
+        let rb = partNode.getComponent(RigidBody2D);
+        let col = partNode.getComponent(Collider2D);
+
+        if (newState === PlayerState.WATER) {
+            // 💡 修复 1：从气态变水时，必须强制将重力恢复为正数，否则会继续飘在天上！
+            if (rb) rb.gravityScale = 1.0; 
+
+            if (sprite) sprite.spriteFrame = isBody ? this.skinWaterBody : this.skinWaterBase;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(50, 15)); // 用户自调
+                uiTrans.setAnchorPoint(new Vec2(0.5, 0.5));
+            }
+            // 零件化水，碰撞体变扁
+            if (col && col instanceof BoxCollider2D) {
+                col.size = new Size(40, 10);
+                col.offset = new Vec2(0, -5);
+                col.apply();
+            }
+
+        } else if (newState === PlayerState.GAS) {
+            if (sprite) sprite.spriteFrame = isBody ? this.skinGasBody : this.skinGasBase;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(40, 40)); 
+                uiTrans.setAnchorPoint(new Vec2(0.5, 0.5));
+            }
+            if (rb) {
+                // 变气态，受到负向重力向上飘
+                rb.gravityScale = -0.3; 
+                rb.linearVelocity = new Vec2(0, rb.linearVelocity.y);
+            }
+            if (col && col instanceof BoxCollider2D) {
+                col.size = new Size(20, 20);
+                col.offset = new Vec2(0, 0);
+                col.apply();
+            }
+
+        } else if (newState === PlayerState.SOLID) {
+            // 💡 修复 2：补全固态分支！被强冷源冻结时，全面恢复物理属性和初始外观
+            if (rb) rb.gravityScale = 1.0; // 恢复正常下落重力
+            
+            if (sprite) sprite.spriteFrame = isBody ? this.skinSolidBody : this.skinSolidBase;
+            if (uiTrans) {
+                // 👈 请根据美术给的原始固态零件素材，在此微调恢复后的宽高
+                uiTrans.setContentSize(isBody ? new Size(94, 38) : new Size(67, 46)); 
+                uiTrans.setAnchorPoint(new Vec2(0.5, 0.5));
+            }
+            if (col && col instanceof BoxCollider2D) {
+                // 👈 请在此微调恢复后的固态物理碰撞盒大小
+                col.size = isBody ? new Size(48, 32) : new Size(67, 46);
+                col.offset = new Vec2(0, 0);
+                col.apply();
+            }
+        }
     }
 
     public setControlEnable(enable: boolean) {
@@ -377,20 +428,112 @@ export class PlayerController extends Component {
         if (this.rb) this.rb.wakeUp();
     }
 
+    /**
+     * 💡 专门负责水状态下，不同部件组合的贴图与碰撞体动态适配
+     */
+    public updateWaterColliderSize() {
+        if (!this.boxCollider || !this.circleCollider) return;
+
+        let sprite = this.getComponent(Sprite);
+        let uiTrans = this.getComponent(UITransform);
+
+        this.boxCollider.enabled = false;
+        this.circleCollider.enabled = true;
+        this.circleCollider.friction = 0.0;
+
+        if (this.hasBody && this.hasBase) {
+            // 三段体化水
+            if (sprite && this.skinWaterThree) sprite.spriteFrame = this.skinWaterThree;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(102, 18)); 
+                uiTrans.setAnchorPoint(new Vec2(0.5, 3.25)); // 需根据实际素材微调
+            }
+            this.circleCollider.radius = 8;
+            this.circleCollider.offset = new Vec2(0, -49.5); 
+        } else if (this.hasBody && !this.hasBase) {
+            // 两段体化水
+            if (sprite && this.skinWaterTwo) sprite.spriteFrame = this.skinWaterTwo;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(68, 12)); 
+                uiTrans.setAnchorPoint(new Vec2(0.5, 2.0)); // 需根据实际素材微调
+            }
+            this.circleCollider.radius = 7;
+            this.circleCollider.offset = new Vec2(0, -25); 
+        } else {
+            // 单独头部化水 (💡 彻底解决掉下虚空的 Bug)
+            if (sprite && this.skinWaterHead) sprite.spriteFrame = this.skinWaterHead;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(34, 6));
+                uiTrans.setAnchorPoint(new Vec2(0.5, 0.5)); 
+            }
+            this.circleCollider.radius = 6;
+            // 头部本来就贴地，偏移量设为接近 0，绝不会再穿透地板！
+            this.circleCollider.offset = new Vec2(0, -5); 
+        }
+        
+        this.circleCollider.apply();
+    }
+
+    /**
+     * 💡 专门负责气状态下，不同部件组合的贴图与视觉尺寸动态适配
+     */
+    public updateGasColliderSize() {
+        if (!this.boxCollider || !this.circleCollider) return;
+
+        let sprite = this.getComponent(Sprite);
+        let uiTrans = this.getComponent(UITransform);
+
+        this.boxCollider.enabled = false;
+        this.circleCollider.enabled = true;
+        this.circleCollider.friction = 0.0;
+
+        if (this.hasBody && this.hasBase) {
+            // 三段体化气
+            if (sprite && this.skinGasThree) sprite.spriteFrame = this.skinGasThree;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(80, 80)); // 👈 请根据美术素材在此调整三段气体的宽高
+                uiTrans.setAnchorPoint(new Vec2(0.5, 0.5)); 
+            }
+        } else if (this.hasBody && !this.hasBase) {
+            // 两段体化气
+            if (sprite && this.skinGasTwo) sprite.spriteFrame = this.skinGasTwo;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(60, 60)); // 👈 请根据美术素材在此调整两段气体的宽高
+                uiTrans.setAnchorPoint(new Vec2(0.5, 0.5)); 
+            }
+        } else {
+            // 单独头部化气
+            if (sprite && this.skinGasHead) sprite.spriteFrame = this.skinGasHead;
+            if (uiTrans) {
+                uiTrans.setContentSize(new Size(40, 40)); // 👈 请根据美术素材在此调整单独头气体的宽高
+                uiTrans.setAnchorPoint(new Vec2(0.5, 0.5)); 
+            }
+        }
+        
+        // 物理偏移：无论多大的气体，中心受击范围统一为一个小圆
+        this.circleCollider.radius = 15;
+        this.circleCollider.offset = new Vec2(0, 0);
+        this.circleCollider.apply();
+    }
+
     detachPart() {
         // 💡 拦截：只有固态允许拆卸
         if (this.currentState !== PlayerState.SOLID) return;
         if (!this.isGameActive || this.isPaused) return;
-        if (!this.isGameActive || this.isPaused) return;
+
         if (this.hasBase) {
             this.hasBase = false;
+            
+            // 🚨 核心修复：清除残留记忆，强制将基座的状态记录重置为固态！
+            this.basePartState = PlayerState.SOLID; 
+            
             if(this.fakeBaseNode) this.fakeBaseNode.active = false;
             this.updateColliderSize(); 
             this.baseFlyCooldownOver = false;
             setTimeout(() => { 
                 this.baseFlyCooldownOver = true; 
                 if (this.detachedBaseNode) this.baseLockX = this.detachedBaseNode.position.x;
-            }, 500); 
+            }, 500);
 
             if(this.basePrefab && this.node.parent) {
                 this.detachedBaseNode = instantiate(this.basePrefab);
@@ -406,6 +549,10 @@ export class PlayerController extends Component {
             }
         } else if (this.hasBody) {
             this.hasBody = false;
+
+            // 🚨 核心修复：清除残留记忆，强制将身体的状态记录重置为固态！
+            this.bodyPartState = PlayerState.SOLID;
+            
             if(this.fakeBodyNode) this.fakeBodyNode.active = false;
             this.updateColliderSize(); 
             this.bodyFlyCooldownOver = false;
@@ -430,41 +577,53 @@ export class PlayerController extends Component {
     }
 
     assemblePart() {
-        // 💡 拦截：只有固态允许组装
-        if (this.currentState !== PlayerState.SOLID) return;
+        // 放宽限制：固态和水态都允许合成！(气态依然禁止)
+        if (this.currentState === PlayerState.GAS) return;
         if (!this.isGameActive || this.isPaused) return;
-        if (!this.isGameActive || this.isPaused) return;
+
         const PICKUP_RANGE = 150;
 
+        // 💡 1. 身体合成逻辑
         if (!this.hasBody && this.detachedBodyNode && this.detachedBodyNode.isValid) {
-            let dist = Vec3.distance(this.node.position, this.detachedBodyNode.position);
-            if (dist <= PICKUP_RANGE) {
-                let targetPos = this.detachedBodyNode.position;
-                this.node.setPosition(targetPos.x, targetPos.y + 45, this.node.position.z);
-                if (this.rb) this.rb.linearVelocity = new Vec2(0, 0);
-                this.detachedBodyNode.destroy();
-                this.detachedBodyNode = null;
-                this.bodyLockX = null; 
-                if (this.fakeBodyNode) this.fakeBodyNode.active = true;
-                this.hasBody = true;
-                this.updateColliderSize();
-                return; 
+            // 🚨 核心修复：主控状态必须和零件状态完全一致，才能发生合成！
+            if (this.currentState === this.bodyPartState) {
+                let dist = Vec3.distance(this.node.position, this.detachedBodyNode.position);
+                if (dist <= PICKUP_RANGE) {
+                    let targetPos = this.detachedBodyNode.position;
+                    this.node.setPosition(targetPos.x, targetPos.y + 45, this.node.position.z);
+                    if (this.rb) this.rb.linearVelocity = new Vec2(0, 0);
+                    this.detachedBodyNode.destroy();
+                    this.detachedBodyNode = null;
+                    this.bodyLockX = null; 
+                    if (this.fakeBodyNode) this.fakeBodyNode.active = true;
+                    this.hasBody = true;
+                    
+                    if (this.currentState === PlayerState.SOLID) this.updateColliderSize();
+                    else if (this.currentState === PlayerState.WATER) this.updateWaterColliderSize();
+                    return; 
+                }
             }
         }
 
+        // 💡 2. 基座合成逻辑
         if (this.hasBody && !this.hasBase && this.detachedBaseNode && this.detachedBaseNode.isValid) {
-            let dist = Vec3.distance(this.node.position, this.detachedBaseNode.position);
-            if (dist <= PICKUP_RANGE) {
-                let targetPos = this.detachedBaseNode.position;
-                this.node.setPosition(targetPos.x, targetPos.y + 100, this.node.position.z);
-                if (this.rb) this.rb.linearVelocity = new Vec2(0, 0);
-                this.detachedBaseNode.destroy();
-                this.detachedBaseNode = null;
-                this.baseLockX = null; 
-                if (this.fakeBaseNode) this.fakeBaseNode.active = true;
-                this.hasBase = true;
-                this.updateColliderSize();
-                return;
+            // 🚨 核心修复：主控状态必须和零件状态完全一致，才能发生合成！
+            if (this.currentState === this.basePartState) {
+                let dist = Vec3.distance(this.node.position, this.detachedBaseNode.position);
+                if (dist <= PICKUP_RANGE) {
+                    let targetPos = this.detachedBaseNode.position;
+                    this.node.setPosition(targetPos.x, targetPos.y + 100, this.node.position.z);
+                    if (this.rb) this.rb.linearVelocity = new Vec2(0, 0);
+                    this.detachedBaseNode.destroy();
+                    this.detachedBaseNode = null;
+                    this.baseLockX = null; 
+                    if (this.fakeBaseNode) this.fakeBaseNode.active = true;
+                    this.hasBase = true;
+                    
+                    if (this.currentState === PlayerState.SOLID) this.updateColliderSize();
+                    else if (this.currentState === PlayerState.WATER) this.updateWaterColliderSize();
+                    return;
+                }
             }
         }
     }

@@ -639,12 +639,52 @@
       "__uuid__": "80c176c8-f495-460b-aca1-c6faee430106@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
-    "skinWater": {
+    "skinWaterThree": {
       "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
-    "skinGas": {
+    "skinWaterTwo": {
+      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinWaterHead": {
+      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinWaterBody": {
+      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinWaterBase": {
+      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinGasThree": {
       "__uuid__": "29172fd7-82ce-4ab5-a151-34ad97953d32@e8591",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinGasTwo": {
+      "__uuid__": "fb5477d1-ef52-4c77-baa8-06d574cf4027@e8b16",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinGasHead": {
+      "__uuid__": "29172fd7-82ce-4ab5-a151-34ad97953d32@e0bea",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinGasBody": {
+      "__uuid__": "88f8a6e0-8c07-4be6-afc4-08355b883f51@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinGasBase": {
+      "__uuid__": "fb5477d1-ef52-4c77-baa8-06d574cf4027@f0010",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinSolidBody": {
+      "__uuid__": "15ceea97-0d4f-4b39-b27b-44c15850ef34@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "skinSolidBase": {
+      "__uuid__": "823d03e4-eb1c-46f6-a372-7e1c2d793f20@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "moveSpeed": 5,

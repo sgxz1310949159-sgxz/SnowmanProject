@@ -1,44 +1,32 @@
-import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, Enum, Sprite, SpriteFrame } from 'cc';
+import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, Enum, Sprite, SpriteFrame, find, input, Input, EventKeyboard, KeyCode } from 'cc';
 import { PlayerController, PlayerState } from './PlayerController'; 
 const { ccclass, property } = _decorator;
 
 export enum TempType { HEAT, COLD }
 export enum TempIntensity { MILD, STRONG }
-
-Enum(TempType);
-Enum(TempIntensity);
+Enum(TempType); Enum(TempIntensity);
 
 @ccclass('TemperatureTrigger')
 export class TemperatureTrigger extends Component {
 
-    @property({ type: TempType, tooltip: "温度类型" })
-    public type: TempType = TempType.HEAT;
+    @property({ type: TempType }) public type: TempType = TempType.HEAT;
+    @property({ type: TempIntensity }) public intensity: TempIntensity = TempIntensity.MILD;
 
-    @property({ type: TempIntensity, tooltip: "强度类型" })
-    public intensity: TempIntensity = TempIntensity.MILD;
+    @property(SpriteFrame) public spriteOff: SpriteFrame | null = null; 
+    @property(SpriteFrame) public spriteOn: SpriteFrame | null = null;  
+    @property(Node) public interactButton: Node | null = null;          
 
-    // ======== 💡 视觉与交互 UI 槽位 ========
-    @property(SpriteFrame) public spriteOff: SpriteFrame | null = null; // 关闭状态贴图
-    @property(SpriteFrame) public spriteOn: SpriteFrame | null = null;  // 开启状态贴图
-    @property(Node) public interactButton: Node | null = null;          // 靠近时显示的交互按钮
-
-    // ======== 💡 核心计时与状态变量 ========
     private isMachineOn: boolean = false;
-    private machineTimer: number = 0;        // 机器持续开启的时间倒计时 (3秒)
+    private machineTimer: number = 0;        
     
-    // 💡 升级：用 Set 记录当前进入了机关的碰撞体数量
-    private activeColliders: Set<Collider2D> = new Set(); 
-    private exposureTimer: number = 0;       
-    private currentPlayer: PlayerController | null = null;
+    // 💡 终极升级：使用 Map 独立记录机器内每一个对象（主角或零件）的受热/受冷时间！
+    private activeTargets: Map<Node, number> = new Map();
 
     start() {
-        // 初始状态：按钮隐藏，机器关闭
         if (this.interactButton) {
             this.interactButton.active = false;
-            // 绑定交互按钮的点击事件
             this.interactButton.on(Node.EventType.TOUCH_END, this.turnOnMachine, this);
         }
-        
         this.updateVisual(false);
 
         let collider = this.getComponent(Collider2D);
@@ -46,14 +34,27 @@ export class TemperatureTrigger extends Component {
             collider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
             collider.on(Contact2DType.END_CONTACT, this.onEndContact, this);
         }
+        // 💡 注册键盘监听
+        input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
     }
 
-    // 💡 玩家按下按钮，启动机器
+    // 💡 防止内存泄漏
+    onDestroy() {
+        input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+    }
+
+    // 💡 键盘按下回调
+    onKeyDown(event: EventKeyboard) {
+        if (event.keyCode === KeyCode.KEY_L) {
+            // 同理，只要 UI 按钮亮着，按 L 就生效
+            if (this.interactButton && this.interactButton.active) {
+                this.turnOnMachine();
+            }
+        }
+    }
+
     turnOnMachine() {
-        console.log(`点击了开启按钮！机关当前运行状态 isMachineOn = ${this.isMachineOn}`);
-        if (this.isMachineOn) return; // 已经在运行就忽略
-        
-        console.log("⚡ 机关已开启，持续 3 秒！");
+        if (this.isMachineOn) return; 
         this.isMachineOn = true;
         this.machineTimer = 3.0; 
         this.updateVisual(true);
@@ -61,78 +62,106 @@ export class TemperatureTrigger extends Component {
 
     onBeginContact(selfCollider: Collider2D, otherCollider: Collider2D, contact: IPhysics2DContact | null) {
         if (!otherCollider || !otherCollider.node) return;
-        let player = otherCollider.node.getComponent(PlayerController);
-        if (!player) return; 
+        let node = otherCollider.node;
 
-        // 💡 升级：把碰到的碰撞体加入集合
-        this.activeColliders.add(otherCollider);
-        
-        this.currentPlayer = player;
-        if (this.interactButton) this.interactButton.active = true;
+        // 💡 识别对象：如果是主角、身体零件、或基座零件
+        let isPlayer = node.name === 'Player';
+        let isPart = node.name.includes('Body') || node.name.includes('Base');
+
+        if (isPlayer || isPart) {
+            // 初始化这个对象的倒计时（如果还没记录的话）
+            if (!this.activeTargets.has(node)) {
+                this.activeTargets.set(node, 0);
+            }
+            if (isPlayer && this.interactButton) this.interactButton.active = true;
+        }
     }
 
     onEndContact(selfCollider: Collider2D, otherCollider: Collider2D, contact: IPhysics2DContact | null) {
         if (!otherCollider || !otherCollider.node) return;
-        let player = otherCollider.node.getComponent(PlayerController);
-        if (!player) return;
+        let node = otherCollider.node;
 
-        // 💡 升级：把离开的碰撞体从集合中移除
-        this.activeColliders.delete(otherCollider);
+        // 对象离开，彻底移除记录，时间清零
+        if (this.activeTargets.has(node)) {
+            this.activeTargets.delete(node);
+        }
 
-        // 只有当集合为空（雪人的方形和圆形都彻底离开了），才重置计时！
-        if (this.activeColliders.size === 0) {
-            this.currentPlayer = null;
-            this.exposureTimer = 0; 
-            if (this.interactButton) this.interactButton.active = false;
+        if (node.name === 'Player' && this.interactButton) {
+            this.interactButton.active = false;
         }
     }
 
     update(dt: number) {
-        // 1. 机器运行倒计时逻辑 (保持不动)
         if (this.isMachineOn) {
             this.machineTimer -= dt;
             if (this.machineTimer <= 0) {
                 this.isMachineOn = false;
-                this.exposureTimer = 0; 
                 this.updateVisual(false);
+                // 机器关机，清空所有人的加热时间，但保留他们在 Map 中（防止他们还在范围内却无法再次加热）
+                for (let key of this.activeTargets.keys()) {
+                    this.activeTargets.set(key, 0); 
+                }
             }
         }
 
-        // 2. 玩家暴露时间累积逻辑
-        // 💡 升级判断：只要集合里有东西，就说明玩家还在里面
-        if (this.isMachineOn && this.activeColliders.size > 0 && this.currentPlayer) {
-            this.exposureTimer += dt;
-            
-            if (this.exposureTimer >= 1.0) {
-                this.triggerStateChange(this.currentPlayer);
-                this.exposureTimer = 0; 
+        // 💡 并发加热逻辑：遍历所有在范围内的对象，给它们各自加时间
+        if (this.isMachineOn) {
+            for (let [node, time] of this.activeTargets.entries()) {
+                if (!node.isValid) {
+                    this.activeTargets.delete(node);
+                    continue;
+                }
+
+                let newTime = time + dt;
+                this.activeTargets.set(node, newTime);
+                
+                // 各自呆满 1 秒，各自触发变化！
+                if (newTime >= 1.0) {
+                    this.processStateChange(node);
+                    this.activeTargets.set(node, 0); // 变完后清零防止重复触发
+                }
             }
         }
     }
 
     private updateVisual(isOn: boolean) {
         let sprite = this.getComponent(Sprite);
-        if (sprite) {
-            sprite.spriteFrame = isOn ? this.spriteOn : this.spriteOff;
-        }
+        if (sprite) sprite.spriteFrame = isOn ? this.spriteOn : this.spriteOff;
     }
 
-    // 将原本的逻辑矩阵单独提取为一个函数
-    private triggerStateChange(player: PlayerController) {
-        let currentState = player.currentState;
+    /**
+     * 💡 状态矩阵：智能识别并派发变换命令给主体或零件
+     */
+    private processStateChange(node: Node) {
+        // 获取主控台
+        let mainPlayer = node.name === 'Player' ? node : (node.parent?.getChildByName('Player') || find("Canvas/Player"));
+        if (!mainPlayer) return;
+        let mainCtrl = mainPlayer.getComponent(PlayerController);
+        if (!mainCtrl) return;
 
+        // 确定当前受热对象的 State
+        let isMain = node.name === 'Player';
+        let currentState = PlayerState.SOLID;
+
+        if (isMain) currentState = mainCtrl.currentState;
+        else if (node.name.includes('Body')) currentState = mainCtrl.bodyPartState;
+        else if (node.name.includes('Base')) currentState = mainCtrl.basePartState;
+
+        let nextState = currentState;
+
+        // 逻辑矩阵
         if (this.type === TempType.HEAT) {
-            if (this.intensity === TempIntensity.MILD) {
-                if (currentState === PlayerState.SOLID) player.changeState(PlayerState.WATER);
-            } else if (this.intensity === TempIntensity.STRONG) {
-                if (currentState === PlayerState.SOLID || currentState === PlayerState.WATER) player.changeState(PlayerState.GAS);
-            }
+            if (this.intensity === TempIntensity.MILD && currentState === PlayerState.SOLID) nextState = PlayerState.WATER;
+            else if (this.intensity === TempIntensity.STRONG && (currentState === PlayerState.SOLID || currentState === PlayerState.WATER)) nextState = PlayerState.GAS;
         } else if (this.type === TempType.COLD) {
-            if (this.intensity === TempIntensity.MILD) {
-                if (currentState === PlayerState.GAS) player.changeState(PlayerState.WATER);
-            } else if (this.intensity === TempIntensity.STRONG) {
-                if (currentState === PlayerState.GAS || currentState === PlayerState.WATER) player.changeState(PlayerState.SOLID);
-            }
+            if (this.intensity === TempIntensity.MILD && currentState === PlayerState.GAS) nextState = PlayerState.WATER;
+            else if (this.intensity === TempIntensity.STRONG && (currentState === PlayerState.GAS || currentState === PlayerState.WATER)) nextState = PlayerState.SOLID;
+        }
+
+        // 发送变身指令
+        if (nextState !== currentState) {
+            if (isMain) mainCtrl.changeState(nextState);
+            else mainCtrl.changePartState(node, nextState);
         }
     }
 }

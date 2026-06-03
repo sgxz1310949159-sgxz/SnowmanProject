@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, RigidBody2D, Vec2, Vec3, find } from 'cc';
+import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, RigidBody2D, Vec2, Vec3, find, input, Input, EventKeyboard, KeyCode } from 'cc';
 import { PlayerController, PlayerState } from './PlayerController';
 const { ccclass, property } = _decorator;
 
@@ -40,6 +40,24 @@ export class Cannon extends Component {
         if (collider) {
             collider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
             collider.on(Contact2DType.END_CONTACT, this.onEndContact, this);
+        }
+
+        // 💡 新增：注册全局键盘监听
+        input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+    }
+
+    // 💡 隐患修复 1：在节点销毁时必须注销监听，防止切换关卡时内存泄漏！
+    onDestroy() {
+        input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+    }
+
+    // 💡 键盘按下回调
+    onKeyDown(event: EventKeyboard) {
+        if (event.keyCode === KeyCode.KEY_L) {
+            // 如果玩家在感应区内，且按钮当前是显示状态，则等同于点击了按钮
+            if (this.interactButton && this.interactButton.active) {
+                this.onInteractClick();
+            }
         }
     }
 
@@ -189,10 +207,14 @@ export class Cannon extends Component {
                 );
             }
 
-            // 💡 主角出膛后 0.5s 恢复空中左右控制权，以保障平台跳跃的操作手感
+            // 💡 主角出膛后 0.5s 恢复控制权
             if (isPlayer && playerCtrl) {
                 this.scheduleOnce(() => {
-                    if (playerCtrl.isValid) playerCtrl.setControlEnable(true);
+                    // 🚨 修复逻辑死锁：直接无条件恢复控制权！
+                    // 如果担心和 WinZone 冲突，后续可以在 PlayerController 里新增一个 isWin 状态进行拦截
+                    if (playerCtrl.isValid) {
+                        playerCtrl.setControlEnable(true);
+                    }
                 }, 0.5); 
             }
             
