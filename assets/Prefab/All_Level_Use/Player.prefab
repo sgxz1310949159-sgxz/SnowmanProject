@@ -640,7 +640,7 @@
       "__expectedType__": "cc.SpriteFrame"
     },
     "skinWaterThree": {
-      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__uuid__": "3b30af86-9408-455a-85c3-266a9b49fc01@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "skinWaterTwo": {
@@ -648,11 +648,11 @@
       "__expectedType__": "cc.SpriteFrame"
     },
     "skinWaterHead": {
-      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__uuid__": "f97df6e6-45b9-4d65-9af4-0aa8813bbce6@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "skinWaterBody": {
-      "__uuid__": "c5638cec-97c2-4231-a561-fe5c4db37e83@f9941",
+      "__uuid__": "2c385770-afae-4962-b632-e2e8c940a38f@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "skinWaterBase": {
