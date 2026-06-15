@@ -1,5 +1,6 @@
 import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, Enum, Sprite, SpriteFrame, find, input, Input, EventKeyboard, KeyCode } from 'cc';
 import { PlayerController, PlayerState } from './PlayerController'; 
+import { AudioManager, SoundType } from './AudioManager';
 const { ccclass, property } = _decorator;
 
 export enum TempType { HEAT, COLD }
@@ -55,6 +56,7 @@ export class TemperatureTrigger extends Component {
 
     turnOnMachine() {
         if (this.isMachineOn) return; 
+        if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.BUTTON_CLICK);
         this.isMachineOn = true;
         this.machineTimer = 3.0; 
         this.updateVisual(true);

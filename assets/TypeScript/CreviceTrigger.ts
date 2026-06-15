@@ -1,5 +1,6 @@
 import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, Vec3, input, Input, EventKeyboard, KeyCode, tween, Camera, find } from 'cc';
 import { PlayerController, PlayerState } from './PlayerController';
+import { AudioManager, SoundType } from './AudioManager';
 const { ccclass, property } = _decorator;
 
 @ccclass('CreviceTrigger')
@@ -91,6 +92,7 @@ export class CreviceTrigger extends Component {
 
     onInteractClick() {
         if (this.playerInZone && this.currentPlayerNode && !this.isPlayingAnimation) {
+            if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.BUTTON_CLICK);
             this.processPlayerTraversal(this.currentPlayerNode);
         }
     }
@@ -130,6 +132,9 @@ export class CreviceTrigger extends Component {
 
         // --- 🎥 运镜开始 ---
         let camNode = this.mainCamera.node;
+
+        // 播放声音
+        if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.CREVICE_USE);
         
         // 记录摄像机初始的 本地坐标 和 世界坐标
         let origCamPos = camNode.position.clone();

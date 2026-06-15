@@ -1,5 +1,6 @@
 import { _decorator, Component, Node, Collider2D, Contact2DType, IPhysics2DContact, RigidBody2D, Vec2, Vec3, find, input, Input, EventKeyboard, KeyCode } from 'cc';
 import { PlayerController, PlayerState } from './PlayerController';
+import { AudioManager, SoundType } from './AudioManager';
 const { ccclass, property } = _decorator;
 
 @ccclass('Cannon')
@@ -96,6 +97,7 @@ export class Cannon extends Component {
     }
 
     onInteractClick() {
+        if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.BUTTON_CLICK);
         if (this.playerInZone && this.currentPlayer) {
             this.loadAndFire(this.currentPlayer.node, true);
             
@@ -205,6 +207,9 @@ export class Cannon extends Component {
                     Math.cos(angleRad) * launchSpeed, 
                     Math.sin(angleRad) * launchSpeed
                 );
+                
+                // 💡 正确的植入位置：只要速度赋予成功，立刻播放开火音效！
+                if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.CANNON_FIRE);
             }
 
             // 💡 主角出膛后 0.5s 恢复控制权

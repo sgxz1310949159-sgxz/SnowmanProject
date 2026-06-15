@@ -1,5 +1,6 @@
 import { _decorator, Component, Node, input, Input, EventKeyboard, KeyCode, RigidBody2D, Vec2, BoxCollider2D, CircleCollider2D, Collider2D, Contact2DType, IPhysics2DContact, Prefab, instantiate, Size, Vec3, director, find, SpriteFrame, Sprite, UITransform, Animation } from 'cc';
 const { ccclass, property } = _decorator;
+import { AudioManager, SoundType } from './AudioManager';
 
 // 💡 新增：主角的三种形态枚举
 export enum PlayerState {
@@ -223,19 +224,23 @@ export class PlayerController extends Component {
 
         switch (newState) {
             case PlayerState.SOLID:
+                if(AudioManager.instance) AudioManager.instance.stopLoop(SoundType.GAS_LOOP);
                 if (this.rb) this.rb.gravityScale = 1.0;
                 if (this.boxCollider) this.boxCollider.enabled = true;
                 // 固态的 UITransform 和碰撞体已经在 updateColliderSize 里写得很完美了，直接调用即可
                 this.updateColliderSize();
                 this.currentAnimClip = ''; // 重置动画状态，确保切换回来时重新播放
+                if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.CHANGE_SOLID);
                 break;
 
             case PlayerState.WATER:
+                if(AudioManager.instance) AudioManager.instance.stopLoop(SoundType.GAS_LOOP);
                 if (this.anim) this.anim.stop(); 
                 if (this.rb) this.rb.gravityScale = 1.0;
                 
                 // 💡 直接调用动态适配函数！
                 this.updateWaterColliderSize();
+                if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.CHANGE_WATER);
                 break;
 
             case PlayerState.GAS:
@@ -248,6 +253,10 @@ export class PlayerController extends Component {
                 
                 // 💡 视觉与碰撞体直接交给动态适配函数处理！
                 this.updateGasColliderSize();
+                if(AudioManager.instance) {
+                    AudioManager.instance.playSFX(SoundType.CHANGE_GAS);
+                    AudioManager.instance.playLoop(SoundType.GAS_LOOP); // 开启气态背景嗡嗡声
+                }
                 break;
         }
 
@@ -360,8 +369,18 @@ export class PlayerController extends Component {
         this.rb.linearVelocity = new Vec2(currentVelocity.x, 0); 
         
         let appliedForce = this.jumpForceHead;
-        if (this.hasBody && this.hasBase) appliedForce = this.jumpForceThree; 
-        else if (this.hasBody && !this.hasBase) appliedForce = this.jumpForceTwo;   
+        
+        // 💡 植入不同形态的跳跃音效
+        if (this.hasBody && this.hasBase) {
+            appliedForce = this.jumpForceThree; 
+            if (AudioManager.instance) AudioManager.instance.playSFX(SoundType.JUMP_THREE); // 三段体跳
+        } else if (this.hasBody && !this.hasBase) {
+            appliedForce = this.jumpForceTwo;   
+            if (AudioManager.instance) AudioManager.instance.playSFX(SoundType.JUMP_TWO);   // 两段体跳
+        } else {
+            // 单独头的跳跃
+            if (AudioManager.instance) AudioManager.instance.playSFX(SoundType.JUMP_HEAD);  // 独头跳
+        }
 
         this.rb.applyLinearImpulseToCenter(new Vec2(0, appliedForce), true);
         
@@ -547,6 +566,7 @@ export class PlayerController extends Component {
                     this.rb.applyLinearImpulseToCenter(new Vec2(0, this.detachUpForce), true);
                 }
             }
+            if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.DETACH_BASE); // 拆基座
         } else if (this.hasBody) {
             this.hasBody = false;
 
@@ -573,6 +593,7 @@ export class PlayerController extends Component {
                     this.rb.applyLinearImpulseToCenter(new Vec2(0, this.detachUpForce), true);
                 }
             }
+            if(AudioManager.instance) AudioManager.instance.playSFX(SoundType.DETACH_BODY); // 拆身体
         }
     }
 
@@ -598,8 +619,14 @@ export class PlayerController extends Component {
                     if (this.fakeBodyNode) this.fakeBodyNode.active = true;
                     this.hasBody = true;
                     
-                    if (this.currentState === PlayerState.SOLID) this.updateColliderSize();
-                    else if (this.currentState === PlayerState.WATER) this.updateWaterColliderSize();
+                    // 💡 植入合并身体的音效
+                    if (this.currentState === PlayerState.SOLID) {
+                        this.updateColliderSize();
+                        if (AudioManager.instance) AudioManager.instance.playSFX(SoundType.ASSEMBLE_BODY);
+                    } else if (this.currentState === PlayerState.WATER) {
+                        this.updateWaterColliderSize();
+                        if (AudioManager.instance) AudioManager.instance.playSFX(SoundType.WATER_ASSEMBLE);
+                    }
                     return; 
                 }
             }
@@ -620,8 +647,14 @@ export class PlayerController extends Component {
                     if (this.fakeBaseNode) this.fakeBaseNode.active = true;
                     this.hasBase = true;
                     
-                    if (this.currentState === PlayerState.SOLID) this.updateColliderSize();
-                    else if (this.currentState === PlayerState.WATER) this.updateWaterColliderSize();
+                    // 💡 植入合并基座的音效
+                    if (this.currentState === PlayerState.SOLID) {
+                        this.updateColliderSize();
+                        if (AudioManager.instance) AudioManager.instance.playSFX(SoundType.ASSEMBLE_BASE);
+                    } else if (this.currentState === PlayerState.WATER) {
+                        this.updateWaterColliderSize();
+                        if (AudioManager.instance) AudioManager.instance.playSFX(SoundType.WATER_ASSEMBLE);
+                    }
                     return;
                 }
             }
@@ -667,6 +700,30 @@ export class PlayerController extends Component {
                 }
             }
 
+            // ==========================================
+            // 💡 植入：智能脚步声/水流滑行声判定
+            // ==========================================
+            if (this.moveDir !== 0 && isGrounded) {
+                if (this.currentState === PlayerState.SOLID) {
+                    if(AudioManager.instance) {
+                        AudioManager.instance.playLoop(SoundType.MOVE_SOLID);
+                        AudioManager.instance.stopLoop(SoundType.MOVE_WATER);
+                    }
+                } else if (this.currentState === PlayerState.WATER) {
+                    if(AudioManager.instance) {
+                        AudioManager.instance.playLoop(SoundType.MOVE_WATER);
+                        AudioManager.instance.stopLoop(SoundType.MOVE_SOLID);
+                    }
+                }
+            } else {
+                // 没在走，或者主角在天上飞/跳跃，立刻闭嘴
+                if(AudioManager.instance) {
+                    AudioManager.instance.stopLoop(SoundType.MOVE_SOLID);
+                    AudioManager.instance.stopLoop(SoundType.MOVE_WATER);
+                }
+            }
+            // ==========================================
+
             if (isGrounded) {
                 this.coyoteTimer = this.coyoteDuration;
             } else {
@@ -677,6 +734,12 @@ export class PlayerController extends Component {
 
             if (this.jumpBufferTimer > 0 && isGrounded) {
                 this.performJump();
+            }
+        } else {
+            // 💡 安全防线：如果游戏暂停、玩家死亡或失去控制权，必须强制打断脚步声循环
+            if(AudioManager.instance) {
+                AudioManager.instance.stopLoop(SoundType.MOVE_SOLID);
+                AudioManager.instance.stopLoop(SoundType.MOVE_WATER);
             }
         }
 

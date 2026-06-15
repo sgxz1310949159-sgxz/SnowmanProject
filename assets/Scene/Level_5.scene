@@ -20,13 +20,13 @@
         "__id__": 2
       },
       {
-        "__id__": 254
+        "__id__": 275
       }
     ],
     "_active": true,
     "_components": [],
     "_prefab": {
-      "__id__": 262
+      "__id__": 283
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -57,7 +57,7 @@
     },
     "autoReleaseAssets": false,
     "_globals": {
-      "__id__": 275
+      "__id__": 296
     },
     "_id": "4b22b0ff-fb36-4fc3-a6ad-6e9dd4cf2816"
   },
@@ -138,18 +138,21 @@
       },
       {
         "__id__": 238
+      },
+      {
+        "__id__": 251
       }
     ],
     "_active": true,
     "_components": [
       {
-        "__id__": 251
+        "__id__": 272
       },
       {
-        "__id__": 252
+        "__id__": 273
       },
       {
-        "__id__": 253
+        "__id__": 274
       }
     ],
     "_prefab": null,
@@ -7052,6 +7055,234 @@
     "value": 100
   },
   {
+    "__type__": "cc.Node",
+    "_name": "AudioManager",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "_parent": {
+      "__id__": 2
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 252
+      },
+      {
+        "__id__": 253
+      }
+    ],
+    "_prefab": null,
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_mobility": 0,
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "5dYY19Y7ZLhI8FzkS2uUl+"
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 251
+    },
+    "_enabled": true,
+    "__prefab": null,
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 100,
+      "height": 100
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_id": "99EmKLbQ5Cr6kcuorxIEUG"
+  },
+  {
+    "__type__": "aadbb0b4FRE8YBeKnDmJcEE",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 251
+    },
+    "_enabled": true,
+    "__prefab": null,
+    "soundClips": [
+      {
+        "__id__": 254
+      },
+      {
+        "__id__": 255
+      },
+      {
+        "__id__": 256
+      },
+      {
+        "__id__": 257
+      },
+      {
+        "__id__": 258
+      },
+      {
+        "__id__": 259
+      },
+      {
+        "__id__": 260
+      },
+      {
+        "__id__": 261
+      },
+      {
+        "__id__": 262
+      },
+      {
+        "__id__": 263
+      },
+      {
+        "__id__": 264
+      },
+      {
+        "__id__": 265
+      },
+      {
+        "__id__": 266
+      },
+      {
+        "__id__": 267
+      },
+      {
+        "__id__": 268
+      },
+      {
+        "__id__": 269
+      },
+      {
+        "__id__": 270
+      },
+      {
+        "__id__": 271
+      }
+    ],
+    "_id": "d6DqW+q1tJ85L4ZUzDSEzE"
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
+    "__type__": "SoundMapping",
+    "type": 0,
+    "clip": null
+  },
+  {
     "__type__": "cc.UITransform",
     "_name": "",
     "_objFlags": 0,
@@ -7126,14 +7357,14 @@
       "__id__": 1
     },
     "_prefab": {
-      "__id__": 255
+      "__id__": 276
     },
     "__editorExtras__": {}
   },
   {
     "__type__": "cc.PrefabInfo",
     "root": {
-      "__id__": 254
+      "__id__": 275
     },
     "asset": {
       "__uuid__": "45a401bf-e54c-4ecb-9564-34ca58b7104a",
@@ -7141,7 +7372,7 @@
     },
     "fileId": "25X0Xn0q5EKIe3Y3Zy/jD4",
     "instance": {
-      "__id__": 256
+      "__id__": 277
     },
     "targetOverrides": [],
     "nestedPrefabInstanceRoots": null
@@ -7154,16 +7385,16 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
-        "__id__": 257
+        "__id__": 278
       },
       {
-        "__id__": 259
+        "__id__": 280
       },
       {
-        "__id__": 260
+        "__id__": 281
       },
       {
-        "__id__": 261
+        "__id__": 282
       }
     ],
     "removedComponents": []
@@ -7171,7 +7402,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 258
+      "__id__": 279
     },
     "propertyPath": [
       "_name"
@@ -7187,7 +7418,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 258
+      "__id__": 279
     },
     "propertyPath": [
       "_lpos"
@@ -7202,7 +7433,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 258
+      "__id__": 279
     },
     "propertyPath": [
       "_lrot"
@@ -7218,7 +7449,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 258
+      "__id__": 279
     },
     "propertyPath": [
       "_euler"
@@ -7238,16 +7469,16 @@
     "instance": null,
     "targetOverrides": [
       {
-        "__id__": 263
+        "__id__": 284
       },
       {
-        "__id__": 266
+        "__id__": 287
       },
       {
-        "__id__": 269
+        "__id__": 290
       },
       {
-        "__id__": 272
+        "__id__": 293
       }
     ],
     "nestedPrefabInstanceRoots": [
@@ -7282,7 +7513,7 @@
         "__id__": 238
       },
       {
-        "__id__": 254
+        "__id__": 275
       }
     ]
   },
@@ -7292,7 +7523,7 @@
       "__id__": 34
     },
     "sourceInfo": {
-      "__id__": 264
+      "__id__": 285
     },
     "propertyPath": [
       "interactButton"
@@ -7301,7 +7532,7 @@
       "__id__": 34
     },
     "targetInfo": {
-      "__id__": 265
+      "__id__": 286
     }
   },
   {
@@ -7322,7 +7553,7 @@
       "__id__": 34
     },
     "sourceInfo": {
-      "__id__": 267
+      "__id__": 288
     },
     "propertyPath": [
       "exitPoint"
@@ -7331,7 +7562,7 @@
       "__id__": 34
     },
     "targetInfo": {
-      "__id__": 268
+      "__id__": 289
     }
   },
   {
@@ -7352,7 +7583,7 @@
       "__id__": 120
     },
     "sourceInfo": {
-      "__id__": 270
+      "__id__": 291
     },
     "propertyPath": [
       "defaultStateNode"
@@ -7361,7 +7592,7 @@
       "__id__": 120
     },
     "targetInfo": {
-      "__id__": 271
+      "__id__": 292
     }
   },
   {
@@ -7382,7 +7613,7 @@
       "__id__": 120
     },
     "sourceInfo": {
-      "__id__": 273
+      "__id__": 294
     },
     "propertyPath": [
       "activatedStateNode"
@@ -7391,7 +7622,7 @@
       "__id__": 120
     },
     "targetInfo": {
-      "__id__": 274
+      "__id__": 295
     }
   },
   {
@@ -7409,28 +7640,28 @@
   {
     "__type__": "cc.SceneGlobals",
     "ambient": {
-      "__id__": 276
+      "__id__": 297
     },
     "shadows": {
-      "__id__": 277
+      "__id__": 298
     },
     "_skybox": {
-      "__id__": 278
+      "__id__": 299
     },
     "fog": {
-      "__id__": 279
+      "__id__": 300
     },
     "octree": {
-      "__id__": 280
+      "__id__": 301
     },
     "skin": {
-      "__id__": 281
+      "__id__": 302
     },
     "lightProbeInfo": {
-      "__id__": 282
+      "__id__": 303
     },
     "postSettings": {
-      "__id__": 283
+      "__id__": 304
     },
     "bakedWithStationaryMainLight": false,
     "bakedWithHighpLightmap": false
