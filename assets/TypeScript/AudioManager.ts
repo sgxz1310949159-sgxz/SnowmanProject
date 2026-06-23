@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, AudioClip, AudioSource, Enum } from 'cc';
+import { _decorator, Component, Node, AudioClip, AudioSource, Enum, director} from 'cc';
 const { ccclass, property } = _decorator;
 
 // 💡 严格对应你准备好的 18 个音效枚举
@@ -20,7 +20,9 @@ export enum SoundType {
     CHANGE_GAS,       // 15. 变化为气态
     BUTTON_CLICK,     // 16. 按钮按下
     CREVICE_USE,      // 17. 石头缝机关使用
-    PRESSURE_PLATE    // 18. 压板压下
+    PRESSURE_PLATE,   // 18. 压板压下
+    // 💡 新增：背景音乐类型
+    BGM_LEVEL         // 19. 关卡背景音乐
 }
 Enum(SoundType);
 
@@ -41,18 +43,59 @@ export class AudioManager extends Component {
 
     private audioSource: AudioSource | null = null;
     // 用于追踪正在循环播放的音频源（如走路声、气态嗡嗡声）
+    private bgmSource: AudioSource | null = null;   // 💡 新增：专门放背景音乐的专属声道
     private loopSources: Map<SoundType, AudioSource> = new Map();
 
     onLoad() {
-        // 单例初始化
+        // 单例与常驻节点初始化
         if (AudioManager.instance === null) {
             AudioManager.instance = this;
+            // 💡 核心秘籍：将当前节点标记为“常驻根节点”，跨越场景切换时绝不销毁！
+            director.addPersistRootNode(this.node);
         } else {
+            // 💡 拦截器：当你进入下一关时，新关卡里自带的那个管理器会发现“老大哥”还在
+            // 于是它会自动销毁自己，让老大哥继续放音乐，绝不打断！
             this.node.destroy();
             return;
         }
 
         this.audioSource = this.getComponent(AudioSource) || this.addComponent(AudioSource);
+        this.bgmSource = this.addComponent(AudioSource);
+    }
+
+    start() {
+        // 💡 因为现在是常驻节点，start 只会在游戏刚启动的第一次执行。
+        // 所以我们直接在这里播放 BGM 即可，以后切关卡再也不会重新触发它了。
+        this.playBGM(SoundType.BGM_LEVEL, 0.4);
+    }
+
+    // 💡 修复 1：场景销毁时，必须主动清除单例记录，防止产生“幽灵实例”！
+    onDestroy() {
+        if (AudioManager.instance === this) {
+            AudioManager.instance = null;
+        }
+    }
+
+    /**
+     * 💡 播放背景音乐 (支持调整音量，通常 BGM 音量不能太大以免盖过音效)
+     */
+    public playBGM(type: SoundType, volume: number = 0.4) {
+        if (!this.bgmSource) return;
+        let clip = this.getClipByType(type);
+        if (clip) {
+            this.bgmSource.stop(); // 掐断正在播放的老音乐
+            this.bgmSource.clip = clip;
+            this.bgmSource.loop = true; // 必定循环
+            this.bgmSource.volume = volume;
+            this.bgmSource.play();
+        }
+    }
+
+    /**
+     * 💡 停止背景音乐
+     */
+    public stopBGM() {
+        if (this.bgmSource) this.bgmSource.stop();
     }
 
     /**
@@ -89,10 +132,15 @@ export class AudioManager extends Component {
      * 💡 停止指定的循环音效
      */
     public stopLoop(type: SoundType) {
+        // 💡 修复 2：加固防线，防止在销毁瞬间触发空指针
+        if (!this.loopSources) return; 
+        
         let source = this.loopSources.get(type);
         if (source) {
             source.stop();
-            source.node.destroy(); // 销毁临时节点
+            if (source.node && source.node.isValid) {
+                source.node.destroy(); 
+            }
             this.loopSources.delete(type);
         }
     }

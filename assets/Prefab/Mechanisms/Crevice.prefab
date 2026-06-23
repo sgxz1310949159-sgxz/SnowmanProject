@@ -233,7 +233,7 @@
         "__id__": 8
       }
     ],
-    "_active": false,
+    "_active": true,
     "_components": [
       {
         "__id__": 14
@@ -250,8 +250,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 103.516,
-      "y": 24.517,
+      "x": 62.137,
+      "y": 29.385,
       "z": 0
     },
     "_lrot": {
@@ -286,7 +286,7 @@
       "__id__": 7
     },
     "_children": [],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 9
@@ -377,7 +377,7 @@
       "b": 0,
       "a": 255
     },
-    "_string": "进入",
+    "_string": "",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 20,
@@ -432,8 +432,6 @@
       "__id__": 0
     },
     "fileId": "d1uhwfNtNOObQq/aELmgGQ",
-    "instance": null,
-    "targetOverrides": null,
     "nestedPrefabInstanceRoots": null
   },
   {
@@ -450,8 +448,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 100,
-      "height": 40
+      "width": 60,
+      "height": 60
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -487,7 +485,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "20835ba4-6145-4fbc-a58a-051ce700aa3e@f9941",
+      "__uuid__": "580698e0-ecc7-4270-b5da-d6cf0fb93c41@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 1,
@@ -553,7 +551,7 @@
       "a": 255
     },
     "_normalSprite": {
-      "__uuid__": "20835ba4-6145-4fbc-a58a-051ce700aa3e@f9941",
+      "__uuid__": "580698e0-ecc7-4270-b5da-d6cf0fb93c41@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_hoverSprite": {
@@ -1294,6 +1292,7 @@
       "__id__": 0
     },
     "fileId": "36suI5lKVP27xgH4IDA5lM",
+    "instance": null,
     "targetOverrides": null
   }
 ]
