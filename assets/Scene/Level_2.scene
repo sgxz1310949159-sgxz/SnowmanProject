@@ -1856,7 +1856,7 @@
     "propertyPath": [
       "jumpForceHead"
     ],
-    "value": 10
+    "value": 15
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1872,7 +1872,7 @@
     "propertyPath": [
       "jumpForceTwo"
     ],
-    "value": 20
+    "value": 30
   },
   {
     "__type__": "CCPropertyOverrideInfo",
@@ -1882,7 +1882,7 @@
     "propertyPath": [
       "jumpForceThree"
     ],
-    "value": 50
+    "value": 35
   },
   {
     "__type__": "CCPropertyOverrideInfo",
