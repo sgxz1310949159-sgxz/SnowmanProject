@@ -61,3 +61,7 @@
 ├── package.json       # 项目配置文件
 ├── README.md          # 项目说明文档
 └── CHANGELOG.md       # 项目更新说明
+```
+
+## 📄 License
+本项目代码以 MIT License 开源，详见 [LICENSE](LICENSE)。项目中由第三方工具或 AI 服务生成的图片、音乐、音效等素材，请同时遵守其来源服务的使用条款。
